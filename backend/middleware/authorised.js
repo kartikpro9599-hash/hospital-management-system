@@ -1,5 +1,8 @@
-import jwt from "jsonwebtoken";
 import db from "../db.js";
+import {
+  verifyAccessToken,
+  verifyRefreshToken,
+} from "../utils/generateTokenAndVerify.js";
 
 async function auth(req, res, next) {
   const refreshToken = req.cookies.token;
@@ -13,23 +16,26 @@ async function auth(req, res, next) {
     if (req.body?.token) {
       const accessTokenValidation = req.body.token;
 
-      const verifyAccess = jwt.verify(
-        accessTokenValidation,
-        process.env.JWTSIGN_ACCESS,
-      );
+      const verifyAccess = verifyAccessToken(accessTokenValidation);
       //currently my frontend does not send access token
       if (verifyAccess) {
         req.user = verifyAccess;
-        next();
+        return next();
       }
     }
-    const decode = jwt.verify(refreshToken, process.env.JWTSIGN_REFRESH);
-    console.log(decode);
+    const decode = verifyRefreshToken(refreshToken);
+    if (!decode) {
+      return res.status(401).json({
+        success: false,
+        message: "token is invalid",
+      });
+    }
+
     const result = await db.query(
       "SELECT * from refreshtokens where userid = $1 AND usertype = $2",
       [decode.userid, decode.userType],
     );
-    console.log(result);
+    // console.log(result);
     if (result.rowCount === 0 || result.rows[0].token !== refreshToken) {
       return res
         .clearCookie("token", { httpOnly: true, sameSite: "lax" })
@@ -49,4 +55,17 @@ async function auth(req, res, next) {
     });
   }
 }
+
 export default auth;
+
+export const allowRole = (...role) => {
+  return (req, res, next) => {
+    if (!role.includes(req.user.userType)) {
+      return res.status(403).json({
+        success: false,
+        message: "u do not have this permission for this",
+      });
+    }
+    next();
+  };
+};
