@@ -73,125 +73,168 @@ CREATE TABLE refreshtokens (
     PRIMARY KEY (userid, usertype)
 );
 
-/*create services table */
-
-CREATE TABLE services (
-    id SERIAL PRIMARY KEY,
-    service_name VARCHAR(100) NOT NULL UNIQUE );
-
-
-
-/* Ask cluade ai to give a list of hospital services */
-
-INSERT INTO services (service_name)
-values 
-        ('X-Ray'),
-        ('MRI Scan'),
-        ('CT Scan'),
-        ('Ultrasound'),
-        ('Mammography'),
-        ('PET Scan'),
-        ('Bone Density Test'),
-        ('ECG'),
-        ('ECHO'),
-        ('EEG'),
-        ('Endoscopy'),
-        ('Colonoscopy'),
-        ('Doppler Test'),
-        ('Blood Test'),
-        ('Urine Test'),
-        ('Stool Test'),
-        ('Biopsy'),
-        ('Allergy Test'),
-        ('Pathology Test'),
-        ('COVID-19 Test'),
-        ('Pregnancy Test'),
-        ('Blood Donation'),
-        ('Blood Transfusion'),
-        ('Blood Bank Service'),
-        ('Plasma Donation'),
-        ('Physiotherapy'),
-        ('Chemotherapy'),
-        ('Radiotherapy'),
-        ('Dialysis'),
-        ('Vaccination'),
-        ('Minor Surgery'),
-        ('Major Surgery'),
-        ('Organ Transplant'),
-        ('Ambulance Service'),
-        ('Emergency Care'),
-        ('ICU Service'),
-        ('Trauma Care'),
-        ('Normal Delivery'),
-        ('C-Section Delivery'),
-        ('Prenatal Checkup'),
-        ('Postnatal Care'),
-        ('Doctor Consultation'),
-        ('Full Body Health Checkup'),
-        ('Eye Checkup'),
-        ('Dental Checkup'),
-        ('Nursing Care'),
-        ('Home Care Service'),
-        ('Rehabilitation Service'),
-        ('Pharmacy Service'),
-        ('Health Counseling');
-
-/* create department table */
-
+/*create department table*/
 CREATE TABLE departments (
     id SERIAL PRIMARY KEY,
-    department_name VARCHAR(100) NOT NULL UNIQUE );
+    name VARCHAR(100) NOT NULL UNIQUE ,
+    type VARCHAR(10) NOT NULL 
+        CHECK (type IN ('service', 'department'))
+    );
 
-/* Ask cluade ai to give a list of hospital department */
-INSERT INTO departments (department_name)
+
+/*appointment table making */
+CREATE TABLE appointments (
+    id SERIAL PRIMARY KEY,
+
+    patient_id INT NOT NULL,
+    doctor_id INT NOT NULL,
+    dept_id INT NOT NULL,
+    slot_id INT NOT NULL,
+
+
+    appointment_date DATE NOT NULL,
+
+    otp CHAR(6) NOT NULL
+        CHECK (otp ~ '^[0-9]{6}$'),
+
+    status VARCHAR(20) NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'completed', 'cancelled')),
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (patient_id) REFERENCES patients(id),
+    FOREIGN KEY (doctor_id) REFERENCES doctors(id),
+    FOREIGN KEY (dept_id) REFERENCES departments(id),
+    FOREIGN KEY (slot_id) REFERENCES time_slots(id),
+    
+    UNIQUE (patient_id, doctor_id, appointment_date, dept_id)
+);
+
+
+/* creating time slot table for timing messure */
+
+CREATE TABLE time_slots (
+    id SERIAL PRIMARY KEY,
+
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    UNIQUE (start_time, end_time)
+);
+
+/*these are the time slots for user(patient) can book an appointments*/
+INSERT INTO time_slots (start_time, end_time)
 VALUES
-        ('Emergency Department (ED / A&E)'),
-        ('Intensive Care Unit (ICU)'),
-        ('Neonatal Intensive Care Unit (NICU)'),
-        ('Pediatric Intensive Care Unit (PICU)'),
-        ('General Medicine'),
-        ('General Surgery'),
-        ('Cardiology'),
-        ('Cardiac Surgery'),
-        ('Neurology'),
-        ('Neurosurgery'),
-        ('Orthopedics'),
-        ('Oncology'),
-        ('Radiation Oncology'),
-        ('Hematology'),
-        ('Gynecology & Obstetrics (OB/GYN)'),
-        ('Neonatology'),
-        ('Pediatrics'),
-        ('Dermatology'),
-        ('Ophthalmology'),
-        ('ENT (Ear Nose & Throat / Otolaryngology)'),
-        ('Urology'),
-        ('Nephrology'),
-        ('Gastroenterology'),
-        ('Hepatology'),
-        ('Pulmonology / Respiratory Medicine'),
-        ('Endocrinology'),
-        ('Rheumatology'),
-        ('Psychiatry & Mental Health'),
-        ('Psychology'),
-        ('Anesthesiology'),
-        ('Pathology'),
-        ('Radiology & Imaging'),
-        ('Nuclear Medicine'),
-        ('Plastic & Reconstructive Surgery'),
-        ('Vascular Surgery'),
-        ('Colorectal Surgery'),
-        ('Maxillofacial Surgery'),
-        ('Transplant Surgery'),
-        ('Physiotherapy & Rehabilitation'),
-        ('Occupational Therapy'),
-        ('Speech & Language Therapy'),
-        ('Pharmacy'),
-        ('Dietetics & Nutrition'),
-        ('Social Work'),
-        ('Palliative Care'),
-        ('Blood Bank & Transfusion'),
-        ('Microbiology & Infectious Disease'),
-        ('Immunology & Allergy'),
-        ('Forensic Medicine'),
-        ('Medical Records & Health Information');
+        ('09:00', '10:00'),
+        ('10:00', '11:00'),
+        ('11:00', '12:00'),
+        ('12:00', '13:00'),
+        ('13:00', '14:00'),
+        ('14:00', '15:00'),
+        ('15:00', '16:00'),
+        ('16:00', '17:00'),
+        ('17:00', '18:00'),
+        ('18:00', '19:00');
+
+/* Ask cluade ai to give a list of hospital department , services */
+INSERT INTO departments (name, type)
+VALUES
+        ('X-Ray','service'),
+        ('MRI Scan','service'),
+        ('CT Scan','service'),
+        ('Ultrasound','service'),
+        ('Mammography','service'),
+        ('PET Scan','service'),
+        ('Bone Density Test','service'),
+        ('ECG','service'),
+        ('ECHO','service'),
+        ('EEG','service'),
+        ('Endoscopy','service'),
+        ('Colonoscopy','service'),
+        ('Doppler Test','service'),
+        ('Blood Test','service'),
+        ('Urine Test','service'),
+        ('Stool Test','service'),
+        ('Biopsy','service'),
+        ('Allergy Test','service'),
+        ('Pathology Test','service'),
+        ('COVID-19 Test','service'),
+        ('Pregnancy Test','service'),
+        ('Blood Donation','service'),
+        ('Blood Transfusion','service'),
+        ('Blood Bank Service','service'),
+        ('Plasma Donation','service'),
+        ('Physiotherapy','service'),
+        ('Chemotherapy','service'),
+        ('Radiotherapy','service'),
+        ('Dialysis','service'),
+        ('Vaccination','service'),
+        ('Minor Surgery','service'),
+        ('Major Surgery','service'),
+        ('Organ Transplant','service'),
+        ('Ambulance Service','service'),
+        ('Emergency Care','service'),
+        ('ICU Service','service'),
+        ('Trauma Care','service'),
+        ('Normal Delivery','service'),
+        ('C-Section Delivery','service'),
+        ('Prenatal Checkup','service'),
+        ('Postnatal Care','service'),
+        ('Doctor Consultation','service'),
+        ('Full Body Health Checkup','service'),
+        ('Eye Checkup','service'),
+        ('Dental Checkup','service'),
+        ('Nursing Care','service'),
+        ('Home Care Service','service'),
+        ('Rehabilitation Service','service'),
+        ('Pharmacy Service','service'),
+        ('Health Counseling','service'),
+        ('Emergency Department (ED / A&E)','department'),
+        ('Intensive Care Unit (ICU)','department'),
+        ('Neonatal Intensive Care Unit (NICU)','department'),
+        ('Pediatric Intensive Care Unit (PICU)','department'),
+        ('General Medicine','department'),
+        ('General Surgery','department'),
+        ('Cardiology','department'),
+        ('Cardiac Surgery','department'),
+        ('Neurology','department'),
+        ('Neurosurgery','department'),
+        ('Orthopedics','department'),
+        ('Oncology','department'),
+        ('Radiation Oncology','department'),
+        ('Hematology','department'),
+        ('Gynecology & Obstetrics (OB/GYN)','department'),
+        ('Neonatology','department'),
+        ('Pediatrics','department'),
+        ('Dermatology','department'),
+        ('Ophthalmology','department'),
+        ('ENT (Ear Nose & Throat / Otolaryngology)','department'),
+        ('Urology','department'),
+        ('Nephrology','department'),
+        ('Gastroenterology','department'),
+        ('Hepatology','department'),
+        ('Pulmonology / Respiratory Medicine','department'),
+        ('Endocrinology','department'),
+        ('Rheumatology','department'),
+        ('Psychiatry & Mental Health','department'),
+        ('Psychology','department'),
+        ('Anesthesiology','department'),
+        ('Pathology','department'),
+        ('Radiology & Imaging','department'),
+        ('Nuclear Medicine','department'),
+        ('Plastic & Reconstructive Surgery','department'),
+        ('Vascular Surgery','department'),
+        ('Colorectal Surgery','department'),
+        ('Maxillofacial Surgery','department'),
+        ('Transplant Surgery','department'),
+        ('Physiotherapy & Rehabilitation','department'),
+        ('Occupational Therapy','department'),
+        ('Speech & Language Therapy','department'),
+        ('Pharmacy','department'),
+        ('Dietetics & Nutrition','department'),
+        ('Social Work','department'),
+        ('Palliative Care','department'),
+        ('Blood Bank & Transfusion','department'),
+        ('Microbiology & Infectious Disease','department'),
+        ('Immunology & Allergy','department'),
+        ('Forensic Medicine','department'),
+        ('Medical Records & Health Information','department');
