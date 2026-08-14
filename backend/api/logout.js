@@ -10,6 +10,9 @@ logoutRoute.get("/logout", auth, async (req, res) => {
       [req.user.userid, req.user.userType],
     );
     if (data.rowCount === 0) {
+      /* its a fallback request means user is already logout because someone just login in there id
+        but he is currently logged in because he did not send any api request for 401 msg so if by a chance a user just click on logout then we should clear the cookie on that particular request
+      */
       return res
         .clearCookie("token", { httpOnly: true, sameSite: "lax" })
         .status(200)

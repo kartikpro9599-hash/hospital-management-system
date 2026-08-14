@@ -1,7 +1,6 @@
 import express from "express";
 import db from "../db.js";
 import auth from "../middleware/authorised.js";
-import jwt from "jsonwebtoken";
 
 import { globalRateLimiter } from "../middleware/rateLimiter.js";
 
@@ -9,7 +8,19 @@ const findMe = express.Router();
 
 findMe.get("/me", globalRateLimiter, auth, async (req, res) => {
   try {
-    const data = await db.query("SELECT * from patients where username = $1", [
+    const whiteListUserType = {
+      patient: "patients",
+      doctor: "doctors",
+      admin: "admins",
+    };
+    const type = whiteListUserType[req.user?.userType]; //lookup by key name in whiteListUser object
+    if (!type) {
+      res.status(401).json({
+        success: false,
+        message: "not authorised",
+      });
+    }
+    const data = await db.query(`SELECT * from ${type} where username = $1`, [
       req.user.username,
     ]);
     if (data.rowCount === 0) {
@@ -18,20 +29,18 @@ findMe.get("/me", globalRateLimiter, auth, async (req, res) => {
         message: "user not found",
       });
     }
-    const accessToken = jwt.sign(
-      { username: data.rows[0].username },
-      process.env.JWTSIGN_ACCESS,
-      {
-        expiresIn: "15m",
-      },
-    );
+    // const accessToken = generateAccessToken({
+    //   username: data.rows[0].username,
+    // });
     return res.status(200).json({
       success: true,
       message: "User have valid credentials",
-      token: accessToken,
+      // token: accessToken,
       user: {
+        id: data.rows[0].id,
+        loginType: req.user.userType,
         fName: data.rows[0].fname,
-        lName: data.rows[0].lName,
+        lName: data.rows[0].lname,
         username: data.rows[0].username,
       },
     });
