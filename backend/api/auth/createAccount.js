@@ -1,10 +1,14 @@
 import express from "express";
-import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import db from "../../db.js";
 
 import { createAccountValidator } from "../../../shared/validator.js";
 import { loginLimiter } from "../../middleware/rateLimiter.js";
+import {
+  generateRefreshToken,
+  generateAccessToken,
+} from "../../utils/generateTokenAndVerify.js";
+
 import isWhitelisted from "../../../shared/whitelisting_email.domain.js";
 
 const createAccountRoute = express.Router();
@@ -14,7 +18,14 @@ createAccountRoute.post(
   "/auth/create-account",
   loginLimiter,
   async (req, res) => {
+    // i see that when i testing the api when i send blank body its gives zod error message like object is undefined
 
+    if (!req.body) {
+      return res.status(400).json({
+        success: false,
+        message: "invalid request",
+      });
+    }
     const { data, error } = createAccountValidator.safeParse(req.body);
 
     if (error) {
@@ -58,65 +69,65 @@ createAccountRoute.post(
       const hash = await bcrypt.hash(data.password + pepper, 10);
       console.log("account creation request true");
 
-      await db.query("BEGIN");
-      const patientId = await db.query(
-        "INSERT INTO patients(fName,lName,username,age,gender,phoneNo,email,password) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
-        [
-          data.fName,
-          data.lName,
-          data.username,
-          data.age,
-          data.gender,
-          data.phoneNo,
-          data.email,
-          hash,
-        ],
-      );
-      console.log(patientId.rows[0].id);
+      const client = await db.connect();
+      try {
+        await client.query("BEGIN");
+        const patientId = await client.query(
+          "INSERT INTO patients(fName,lName,username,age,gender,phoneNo,email,password) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
+          [
+            data.fName,
+            data.lName,
+            data.username,
+            data.age,
+            data.gender,
+            data.phoneNo,
+            data.email,
+            hash,
+          ],
+        );
+        console.log("account created");
+        console.log(patientId.rows[0].id);
 
-      const refreshToken = jwt.sign(
-        {
+        const refreshToken = generateRefreshToken({
           userid: patientId.rows[0].id,
           userType: "patient",
           username: data.username,
-        },
-        process.env.JWTSIGN_REFRESH,
-        {
-          expiresIn: "1h",
-        },
-      );
-      await db.query(
-        "INSERT INTO refreshtokens(userid, usertype, token) VALUES ($1,'patient',$2)",
-        [patientId.rows[0].id, refreshToken],
-      );
-
-      await db.query("COMMIT");
-
-      const accessToken = jwt.sign(
-        { username: data.username },
-        process.env.JWTSIGN_ACCESS,
-        {
-          expiresIn: "15m",
-        },
-      );
-      return res
-        .cookie("token", refreshToken, {
-          httpOnly: true,
-          sameSite: "lax",
-          maxAge: 60 * 1000 * 60,
-        })
-        .status(201)
-        .json({
-          success: true,
-          token: accessToken,
-          message: "Account Created Succesfully",
-          user: {
-            fName: data.fName,
-            lName: data.lName,
-          },
         });
+        await client.query(
+          "INSERT INTO refreshtokens(userid, usertype, token) VALUES ($1,'patient',$2)",
+          [patientId.rows[0].id, refreshToken],
+        );
+
+        await client.query("COMMIT");
+
+        // const accessToken = generateAccessToken(
+        //   { username: data.username }
+        // );
+        return res
+          .cookie("token", refreshToken, {
+            httpOnly: true,
+            sameSite: "lax",
+            maxAge: 60 * 1000 * 60,
+          })
+          .status(201)
+          .json({
+            success: true,
+            // token: accessToken,
+            message: "Account Created Succesfully",
+            user: {
+              loginType: "patient",
+              fName: data.fName,
+              lName: data.lName,
+              username: data.username,
+            },
+          });
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
     } catch (error) {
-      await db.query("ROLLBACK");
       return res.status(500).json({
         success: false,
         message: "Registration failed due to an internal server error",

@@ -1,15 +1,25 @@
 import express from "express";
-import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import db from "../../db.js";
 
 import { loginAccountValidator } from "../../../shared/validator.js";
 import { loginLimiter } from "../../middleware/rateLimiter.js";
+import {
+  generateRefreshToken,
+  generateAccessToken,
+} from "../../utils/generateTokenAndVerify.js";
 
 const loginRoute = express.Router();
 const pepper = process.env.PEPPER;
 
 loginRoute.post("/auth/login", loginLimiter, async (req, res) => {
+  // i see that when i testing the api when i send blank body its gives zod error message like object is undefined
+  if (!req.body) {
+    return res.status(400).json({
+      success: false,
+      message: "invalid request",
+    });
+  }
   const { data, error } = loginAccountValidator.safeParse(req.body);
 
   if (error) {
@@ -27,7 +37,6 @@ loginRoute.post("/auth/login", loginLimiter, async (req, res) => {
     };
 
     const type = whiteListUserType[data.loginType]; //lookup by key name in whiteListUser object
-
     if (!type) {
       return res.status(400).json({
         success: false,
@@ -57,17 +66,11 @@ loginRoute.post("/auth/login", loginLimiter, async (req, res) => {
     }
 
     // refresh token making
-    const refreshToken = jwt.sign(
-      {
-        userid: result.rows[0].id,
-        userType: data.loginType,
-        username: data.username,
-      },
-      process.env.JWTSIGN_REFRESH,
-      {
-        expiresIn: "1h",
-      },
-    );
+    const refreshToken = generateRefreshToken({
+      userid: result.rows[0].id,
+      userType: data.loginType,
+      username: data.username,
+    });
 
     // refresh token store check whether same user is already login or not if yes then remove it and change new token
 
@@ -77,14 +80,12 @@ loginRoute.post("/auth/login", loginLimiter, async (req, res) => {
     );
 
     // access token making
-    // const accessToken = jwt.sign(
-    //   { username: data.username },
-    //   process.env.JWTSIGN_ACCESS,
+    // const accessToken = generateAccessToken(
     //   {
-    //     expiresIn: "15m",
-    //   },
+    // userType: data.loginType,
+    // userid : result.rows[0].id,
+    // username: data.username,  }
     // );
-
     return res
       .cookie("token", refreshToken, {
         httpOnly: true,
@@ -97,8 +98,9 @@ loginRoute.post("/auth/login", loginLimiter, async (req, res) => {
         message: "login successful",
         // token: accessToken,
         user: {
-          fName: result.rows[0].fName,
-          lName: result.rows[0].lName,
+          loginType: data.loginType,
+          fName: result.rows[0].fname,
+          lName: result.rows[0].lname,
           username: data.username,
         },
       });
