@@ -1,4 +1,4 @@
-import express from "express";
+import { Router } from "express";
 import bcrypt from "bcrypt";
 import db from "../../db.js";
 
@@ -9,7 +9,7 @@ import {
   generateAccessToken,
 } from "../../utils/generateTokenAndVerify.js";
 
-const loginRoute = express.Router();
+const loginRoute = Router();
 const pepper = process.env.PEPPER;
 
 loginRoute.post("/auth/login", loginLimiter, async (req, res) => {

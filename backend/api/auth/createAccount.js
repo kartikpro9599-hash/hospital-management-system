@@ -1,4 +1,5 @@
-import express from "express";
+import { Router } from "express";
+
 import bcrypt from "bcrypt";
 import db from "../../db.js";
 
@@ -11,7 +12,7 @@ import {
 
 import isWhitelisted from "../../../shared/whitelisting_email.domain.js";
 
-const createAccountRoute = express.Router();
+const createAccountRoute = Router();
 const pepper = process.env.PEPPER;
 
 createAccountRoute.post(

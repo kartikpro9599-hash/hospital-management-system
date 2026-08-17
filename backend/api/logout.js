@@ -1,7 +1,8 @@
-import express from "express";
+import { Router } from "express";
 import auth from "../middleware/authorised.js";
 import db from "../db.js";
-const logoutRoute = express.Router();
+
+const logoutRoute = Router();
 
 logoutRoute.get("/logout", auth, async (req, res) => {
   try {

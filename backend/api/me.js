@@ -1,10 +1,10 @@
-import express from "express";
+import { Router } from "express";
 import db from "../db.js";
 import auth from "../middleware/authorised.js";
 
 import { globalRateLimiter } from "../middleware/rateLimiter.js";
 
-const findMe = express.Router();
+const findMe = Router();
 
 findMe.get("/me", globalRateLimiter, auth, async (req, res) => {
   try {
@@ -37,7 +37,7 @@ findMe.get("/me", globalRateLimiter, auth, async (req, res) => {
       message: "User have valid credentials",
       // token: accessToken,
       user: {
-        id: data.rows[0].id,
+        userid: data.rows[0].id,
         loginType: req.user.userType,
         fName: data.rows[0].fname,
         lName: data.rows[0].lname,
