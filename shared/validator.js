@@ -54,7 +54,7 @@ export const createAccountValidator = z
       .min(8, { message: "password must contain at least 8 letters" })
       .max(40, { message: "password is cant greater than 40 letters" })
       .regex(
-        /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])[A-Za-z\d@$!%*?&^#()_+\-=[\]{};':"\\|,.<>/?]{8,}$/,
+        /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])[A-Za-z\d@$!%*?&^#()_+\-=[\]{};':"\\|,.<>/?]{8,40}$/,
         { message: "Password must contain uppercase, lowercase and a number" },
       ),
 
@@ -69,22 +69,8 @@ export const createAccountValidator = z
   });
 
 export const loginAccountValidator = z.object({
-  username: z
-    .string()
-    .trim()
-    .min(2, { message: "username is too short" })
-    .max(20, { message: "username is too long" })
-    .regex(/^[A-Za-z0-9_]+$/, {
-      message: "username or Password is incorrrect",
-    }),
-  password: z
-    .string()
-    .min(8, { message: "password must contain at least 8 letters" })
-    .max(40, { message: "password is cant greater than 40 letters" })
-    .regex(
-      /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])[A-Za-z\d@$!%*?&^#()_+\-=[\]{};':"\\|,.<>/?]{8,}$/,
-      { message: "username or Password is incorrrect" },
-    ),
+  username: createAccountValidator.shape.username,
+  password: createAccountValidator.shape.password,
   loginType: z.enum(["patient", "doctor", "admin"], {
     message: "Invalid Login Type",
   }),
