@@ -98,9 +98,11 @@ CREATE TABLE appointments (
         CHECK (otp ~ '^[0-9]{6}$'),
 
     status VARCHAR(20) NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'completed', 'cancelled')),
+        CHECK (status IN ('booked', 'completed', 'cancelled', 'transfered', 'expired')),
+    
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    previous_appointment_doctorId INT,
 
     FOREIGN KEY (patient_id) REFERENCES patients(id),
     FOREIGN KEY (doctor_id) REFERENCES doctors(id),
