@@ -1,13 +1,14 @@
-import express from "express";
+import { Router } from "express";
 import { globalRateLimiter } from "../middleware/rateLimiter.js";
 import auth, { allowRole } from "../middleware/authorised.js";
 import db from "../db.js";
 import {
   bookAppointmentForDepartmentValidate,
   bookAppointmentForServiceValidate,
+  whiteListCategory,
 } from "../utils/validations.js";
 
-const appointmentBookRoute = express.Router();
+const appointmentBookRoute = Router();
 
 appointmentBookRoute.post(
   "/appointment/:category",
@@ -15,12 +16,8 @@ appointmentBookRoute.post(
   auth,
   allowRole("patient", "admin"),
   async (req, res) => {
-    const whiteListCategory = {
-      service: "service",
-      department: "department",
-    };
     // lets assuming that someone modify the request or modify post request from tool or postman
-    const category = whiteListCategory[req.params.category];
+    const category = whiteListCategory(req.params?.category);
     if (!category || !req.body) {
       return res.status(400).json({
         success: false,
@@ -61,6 +58,7 @@ appointmentBookRoute.post(
       const result = await db.query(
         `SELECT d.id, d.fname, d.lname, d.experience,
         dep.id AS department_id,
+        dep.name AS department_name,
         dep.type AS department_type
         FROM doctors d
         JOIN departments dep
@@ -162,6 +160,11 @@ appointmentBookRoute.post(
             bookedId: booked.rows[0].id,
             status: booked.rows[0].status,
             bookedDate: booked.rows[0].appointment_date,
+            bookedDepartment: {
+              deptId: booked.rows[0].dept_id,
+              deptName: result.rows[0].department_name,
+              deptType: result.rows[0].department_type,
+            },
             bookedSlot: {
               startingTime: slotId.rows[0].start_time,
               endingTime: slotId.rows[0].end_time,
