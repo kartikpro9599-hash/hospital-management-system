@@ -1,55 +1,20 @@
-import express from "express";
+import { Router } from "express";
 import db from "../db.js";
 import { globalRateLimiter } from "../middleware/rateLimiter.js";
 import {
   generateAccessToken,
   generateRefreshToken,
-  verifyRefreshToken,
 } from "../utils/generateTokenAndVerify.js";
+import auth from "../middleware/authorised.js";
 
-const newTokensRoute = express.Router();
+const newTokensRoute = Router();
 
-newTokensRoute.get("/newtokens", globalRateLimiter, async (req, res) => {
-  const refreshToken = req.cookies.token;
-  if (!refreshToken) {
-    return res.status(401).json({
-      success: false,
-      message: "token not found",
-    });
-  }
-
+newTokensRoute.get("/newtokens", globalRateLimiter, auth, async (req, res) => {
   try {
-    const decode = verifyRefreshToken(refreshToken);
-
-    if (!decode) {
-      return res
-        .clearCookie("token", { httpOnly: true, sameSite: "lax" })
-        .status(401)
-        .json({
-          success: false,
-          message: "token is invalid",
-        });
-    }
-
-    const result = await db.query(
-      "SELECT * from refreshtokens where userid = $1 AND usertype = $2",
-      [decode.userid, decode.userType],
-    );
-
-    if (result.rowCount === 0 || result.rows[0].token !== refreshToken) {
-      return res
-        .clearCookie("token", { httpOnly: true, sameSite: "lax" })
-        .status(401)
-        .json({
-          success: false,
-          message: "you have been logout someone login in other device",
-        });
-    }
-
     const newRefreshToken = generateRefreshToken({
-      userid: result.rows[0].id,
-      userType: data.loginType,
-      username: data.username,
+      userid: req.user.userid,
+      userType: req.user.userType,
+      username: req.user.username,
     });
 
     const client = await db.connect();
