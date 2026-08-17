@@ -1,10 +1,11 @@
-import express from "express";
+import { Router } from "express";
 
 import auth, { allowRole } from "../middleware/authorised.js";
 import { globalRateLimiter } from "../middleware/rateLimiter.js";
 import db from "../db.js";
+import { validateID } from "../utils/validations.js";
 
-const findAppointmentRoute = express.Router();
+const findAppointmentRoute = Router();
 
 findAppointmentRoute.get(
   "/findmyappointments",
@@ -86,7 +87,7 @@ findAppointmentRoute.get(
 
             WHERE a.doctor_id = $1
             AND a.appointment_date = $2
-            AND a.status = 'booked'
+            AND a.status IN ('booked', 'transfered')
 
             ORDER BY ts.start_time;`,
             [req.user.userid, currentDate],
@@ -99,8 +100,8 @@ findAppointmentRoute.get(
             if user is admun then he must send a query in params like appointment id
             by this admin can see view the details so he can verify at counter 
           */
-          const appointmentId = Number(req.query.appointmentId); // because appointment id is in int
-          if (!Number.isInteger(appointmentId) || appointmentId <= 0) {
+          const appointmentId = validateID(req.query?.appointmentId); // because appointment id is in int
+          if (appointmentId === null) {
             return res.status(400).json({
               success: false,
               message: "please provide valid appointment id",
