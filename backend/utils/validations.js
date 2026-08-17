@@ -1,24 +1,26 @@
-import { z } from "zod";
+import { trim, z } from "zod";
 
 export const bookAppointmentForServiceValidate = z
   .object({
     deptName: z
       .string()
       .trim()
-      .min(2, { message: "Department is not found (mi)" })
-      .max(100, "Department not fount (max)"),
+      .min(1, { message: "Department is not found (mi)" }),
     // ask gpt to give regex for 00:'00' format because table mm is zero
     startingTime: z
       .string()
+      .trim()
       .regex(/^([01]\d|2[0-3]):00$/, { message: "did not match slot time" }),
 
     endingTime: z
       .string()
+      .trim()
       .regex(/^([01]\d|2[0-3]):00$/, "Ending time must be in HH:00 format"),
 
     //ask gpt to make regex for date dd-mm-yyyy
     appointmentDate: z
       .string()
+      .trim()
       .regex(
         /^(0[1-9]|[12]\d|3[01])-(0[1-9]|1[0-2])-\d{4}$/,
         "Date must be in DD-MM-YYYY format",
@@ -67,6 +69,49 @@ export const bookAppointmentForDepartmentValidate =
   bookAppointmentForServiceValidate.extend({
     doctorId: z
       .number()
-      .int("Doctor ID must be an integer")
-      .min(1, "Invalid doctor ID"),
+      .int({ message: "Doctor ID must be an integer" })
+      .min(1, { message: "Invalid doctor ID" }),
   });
+
+export const verifyOtpForDoctorValidate = z.object({
+  appointmentId: z.number().int().min(1, { message: "invalid appointment id" }),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^[0-9]{6}$/, { message: "invalid appointment otp" }),
+});
+
+//.shape method is available in documentation of zode or .pick method to pick or shape existing schema
+export const cancelAppointmentValidate = z.object({
+  appointmentId: verifyOtpForDoctorValidate.shape.appointmentId,
+  doctorId: bookAppointmentForDepartmentValidate.shape.doctorId,
+});
+
+/* example for schema remember
+transferAppointmentValidate = {
+  appointmentId,
+  otp,
+  newDeptId,
+  newDoctorId,
+}
+*/
+export const transferAppointmentValidate = verifyOtpForDoctorValidate.extend({
+  newDoctorId: bookAppointmentForDepartmentValidate.shape.doctorId,
+  newDeptId: bookAppointmentForDepartmentValidate.shape.doctorId,
+});
+
+export const validateID = (id) => {
+  const validId = Number(id);
+  return Number.isInteger(validId) && validId > 0 ? validId : null;
+};
+
+/*nullish coalescing operator   = ?? 
+  first time seen in yt shorts
+*/
+export const whiteListCategory = (category) => {
+  const list = {
+    service: "service",
+    department: "department",
+  };
+  return list[category] ?? null;
+};
