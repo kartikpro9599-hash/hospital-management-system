@@ -2,7 +2,7 @@ import rateLimit from "express-rate-limit";
 
 export const globalRateLimiter = rateLimit({
   windowMs: 50 * 60 * 1000,
-  limit: 100,
+  limit: 150,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   ipv6Subnet: 56,
