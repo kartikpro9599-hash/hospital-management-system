@@ -20,7 +20,8 @@ app.use(
 );
 app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+//limit set i see during testing i can send many many things so i set it
+app.use(express.json({ limit: "16kb" }));
 app.use("/api", apiRoutes);
 
 export { app };
