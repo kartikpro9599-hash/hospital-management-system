@@ -2,13 +2,13 @@ import { Router } from "express";
 import { globalRateLimiter } from "../middleware/rateLimiter.js";
 import auth, { allowRole } from "../middleware/authorised.js";
 import { verifyOtpForDoctorValidate } from "../utils/validations.js";
-import db from "../db.js";
+import db from "../config/db.js";
 
 const verifyOtpRoute = Router();
 
 verifyOtpRoute.patch(
   "/verify",
-  globalRateLimiter,
+  globalRateLimiter(200),
   auth,
   allowRole("doctor"),
   async (req, res) => {
@@ -18,46 +18,81 @@ verifyOtpRoute.patch(
         message: "plese proved details",
       });
     }
+
     const { data, error } = verifyOtpForDoctorValidate.safeParse(req.body);
-    if (error) {
-      console.log("values are missing or user done a browser manipulation");
-      return res.status(400).json({
-        success: false,
-        message: error.issues[0].message,
-      });
-    }
+    if (error) return res.error(422, error.issues[0]?.message);
+
+    const client = await db.connect();
     try {
-      const result = await db.query(
-        `UPDATE appointments
-            SET status = 'completed',
-            otp ='000000'
-            WHERE id = $1
-            AND doctor_id =$2
-            AND otp = $3
-            AND status = 'booked'
-            RETURNING id
-            `,
-        [data.appointmentId, req.user.userid, data.otp],
+      await client.query("BEGIN");
+      const result = await client.query(
+        `WITH updated_otp AS (
+            UPDATE otps o
+            SET
+                attempts = CASE
+                    WHEN o.otp = $2 THEN o.attempts
+                    ELSE o.attempts + 1
+                END,
+                attempt_time = NOW()
+            FROM appointments a
+            WHERE o.appointment_id = $1
+                AND a.id = o.appointment_id
+                AND a.status = 'booked'
+                AND a.doctor_id = $3
+                AND o.expires_at > NOW()
+                AND o.attempts < 5
+            RETURNING
+                o.appointment_id,
+                o.attempts,
+                (o.otp = $2) AS is_valid
+        ),
+        completed_appointment AS (
+            UPDATE appointments a
+            SET status = 'completed'
+            FROM updated_otp o
+            WHERE a.id = o.appointment_id
+                AND a.status = 'booked'
+                AND o.is_valid = TRUE
+            RETURNING a.id
+        )
+        SELECT
+            o.appointment_id,
+            o.attempts,
+            o.is_valid,
+            a.id AS completed_id
+        FROM updated_otp o
+        LEFT JOIN completed_appointment a
+            ON a.id = o.appointment_id;`,
+        [data.appointmentId, data.otp, req.user.userid],
       );
-      if (result.rowCount === 0) {
-        return res.status(404).json({
-          success: false,
-          message: "invalid otp",
-        });
+      if (result.rowCount === 0 || !result.rows[0].is_valid) {
+        await client.query("COMMIT");
+        return res.error("invalid otp");
       }
-      // sending back id for delete it from frontend
-      return res.status(200).json({
-        success: true,
-        message: "appointment successfully completed",
-        completedDetails: result.rows[0].id,
-      });
+      if (!result.rows[0].completed_id) {
+        await client.query("ROLLBACK");
+        return res.error(409, "appointment already completed");
+      }
+      await client.query(`DELETE FROM otps WHERE appointment_id = $1`, [
+        data.appointmentId,
+      ]);
+      await client.query("COMMIT");
+      return res.success(
+        200,
+        "appointment successfully completed",
+        result.rows[0].completed_id,
+      );
     } catch (error) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Rollback failed:", rollbackError);
+      }
       console.log("error comes from verifyOtp", error);
 
-      return res.status(500).json({
-        success: false,
-        message: "internal server error",
-      });
+      return res.serverError();
+    } finally {
+      client.release();
     }
   },
 );
