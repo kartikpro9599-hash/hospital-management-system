@@ -20,10 +20,7 @@ createAccountRoute.post(
   "/auth/create-account",
   loginLimiter,
   async (req, res) => {
-    // i see that when i testing the api when i send blank body its gives zod error message like object is undefined
-
     if (!req.body) return res.error();
-
     const { data, error } = createAccountValidator.safeParse(req.body);
   if (error || !isWhitelisted(data?.email)) {
     return res.error(
