@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import crypto, { randomInt } from "node:crypto";
 
 const JWT_SIGN_ACCESS = process.env.JWTSIGN_ACCESS;
 const JWT_SIGN_REFRESH = process.env.JWTSIGN_REFRESH;
@@ -36,10 +37,32 @@ const verifyAccessToken = (token) => {
     throw new Error(`accesss token verification failed : ${error}`);
   }
 };
+const generateOTP = () => {
+  return randomInt(0, 1000000).toString().padStart(6, "0");
+};
+
+const hashOTP = (otp, email) => {
+  return crypto
+    .createHmac("sha256", process.env.OTP_SECRET)
+    .update(`${email}:${otp}`)
+    .digest("hex");
+};
+
+const generatePassword = () => {
+  return crypto.randomBytes(32).toString("hex");
+};
+
+const generateUserName = () => {
+  return crypto.randomBytes(30).toString("hex").slice(0, 59);
+};
 
 export {
   generateRefreshToken,
   generateAccessToken,
   verifyRefreshToken,
   verifyAccessToken,
+  generateOTP,
+  hashOTP,
+  generatePassword,
+  generateUserName,
 };
