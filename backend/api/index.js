@@ -12,6 +12,9 @@ import cancelAppointmentRoute from "./cancelAppointment.js";
 import findMyDoctorRoute from "./findDoctor.js";
 import findDepartmentRoute from "./findDepartment.js";
 import transferAppointmentRoute from "./transferAppointment.js";
+import usernameOrPasswordResetRoute from "./usernameOrPasswordReset.js";
+import createNewPatientByAdminRoute from "./createNewPatient.js";
+import checkUsernameRoute from "./checkUsername.js";
 
 const apiRoutes = Router();
 
@@ -27,5 +30,9 @@ apiRoutes.use(cancelAppointmentRoute);
 apiRoutes.use(findMyDoctorRoute);
 apiRoutes.use(findDepartmentRoute);
 apiRoutes.use(transferAppointmentRoute);
+apiRoutes.use(usernameOrPasswordResetRoute);
+apiRoutes.use(createNewPatientByAdminRoute);
+apiRoutes.use(checkUsernameRoute);
+
 
 export default apiRoutes;
