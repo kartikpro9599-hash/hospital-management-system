@@ -1,7 +1,7 @@
 import { Router } from "express";
 
 import bcrypt from "bcrypt";
-import db from "../../db.js";
+import db from "../../config/db.js";
 
 import { createAccountValidator } from "../../../shared/validator.js";
 import { loginLimiter } from "../../middleware/rateLimiter.js";
@@ -11,6 +11,7 @@ import {
 } from "../../utils/generateTokenAndVerify.js";
 
 import isWhitelisted from "../../../shared/whitelisting_email.domain.js";
+import { cookieOptions } from "./cookie.js";
 
 const createAccountRoute = Router();
 const pepper = process.env.PEPPER;
@@ -21,30 +22,16 @@ createAccountRoute.post(
   async (req, res) => {
     // i see that when i testing the api when i send blank body its gives zod error message like object is undefined
 
-    if (!req.body) {
-      return res.status(400).json({
-        success: false,
-        message: "invalid request",
-      });
-    }
+    if (!req.body) return res.error();
+
     const { data, error } = createAccountValidator.safeParse(req.body);
-
-    if (error) {
-      console.log("values are missing or user done a browser manipulation");
-      return res.status(400).json({
-        success: false,
-        message: error.issues[0].message,
-      });
-    }
-
-    if (!isWhitelisted(data.email)) {
-      console.log("email is invalid, user done a browser manipulation");
-      return res.status(400).json({
-        success: false,
-        message:
-          "email is invalid please use personal email providers like google, live, yahoo, etc",
-      });
-    }
+  if (error || !isWhitelisted(data?.email)) {
+    return res.error(
+      422,
+      error?.issues[0]?.message ??
+        "email is invalid please use personal email providers like google, live, yahoo, etc",
+    );
+  }
 
     try {
       const result = await db.query(
@@ -54,22 +41,12 @@ createAccountRoute.post(
       if (result.rowCount > 0) {
         const existedAccount = result.rows[0];
         if (existedAccount.username === data.username) {
-          // google search "creating account username is exists status code"
-          return res.status(409).json({
-            success: false,
-            message: "username is already taken",
-          });
+          return res.error(409, "username is already taken");
         }
-
-        return res.status(409).json({
-          success: false,
-          message: "email or phoneNo is already exist",
-        });
+        return res.error(409, "email or phoneNo is already exist");
       }
 
       const hash = await bcrypt.hash(data.password + pepper, 10);
-      console.log("account creation request true");
-
       const client = await db.connect();
       try {
         await client.query("BEGIN");
@@ -104,35 +81,35 @@ createAccountRoute.post(
         // const accessToken = generateAccessToken(
         //   { username: data.username }
         // );
+
+        let user = {
+          // token: accessToken,
+          loginType: "patient",
+          fName: data.fName,
+          lName: data.lName,
+          username: data.username,
+        };
         return res
-          .cookie("token", refreshToken, {
-            httpOnly: true,
-            sameSite: "lax",
-            maxAge: 60 * 1000 * 60,
-          })
-          .status(201)
-          .json({
-            success: true,
-            // token: accessToken,
-            message: "Account Created Succesfully",
-            user: {
-              loginType: "patient",
-              fName: data.fName,
-              lName: data.lName,
-              username: data.username,
-            },
-          });
+          .cookie("token", refreshToken, cookieOptions)
+          .success(201, "Account Created Succesfully", user);
       } catch (error) {
-        await client.query("ROLLBACK");
+        try {
+          await client.query("ROLLBACK");
+        } catch (rollbackError) {
+          console.error("Rollback failed:", rollbackError);
+        }
         throw error;
       } finally {
         client.release();
       }
     } catch (error) {
-      return res.status(500).json({
-        success: false,
-        message: "Registration failed due to an internal server error",
-      });
+      console.log("error comes from createAccount route :", error, error.code);
+      if (error.code == 23505) {
+        return res.error(409, "username, email, or phoneNo already exists");
+      }
+      return res.serverError(
+        "Registration failed due to internal server error",
+      );
     }
   },
 );
