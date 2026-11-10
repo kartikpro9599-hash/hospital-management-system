@@ -2,24 +2,19 @@ import { Router } from "express";
 
 import auth, { allowRole } from "../middleware/authorised.js";
 import { globalRateLimiter } from "../middleware/rateLimiter.js";
-import db from "../db.js";
+import db from "../config/db.js";
 import { validateID } from "../utils/validations.js";
 
 const findAppointmentRoute = Router();
 
 findAppointmentRoute.get(
   "/findmyappointments",
-  globalRateLimiter,
+  globalRateLimiter(150),
   auth,
   allowRole("patient", "doctor", "admin"),
   async (req, res) => {
     const typeOfUser = req.user?.userType;
-    if (!typeOfUser) {
-      return res.status(401).json({
-        success: false,
-        message: "your are not allowed to view this",
-      });
-    }
+    if (!typeOfUser) return res.error();
     try {
       let bookings;
       switch (typeOfUser) {
@@ -28,13 +23,13 @@ findAppointmentRoute.get(
             `
                 SELECT
                 a.id AS appointment_id,
-                a.appointment_date,
-                a.otp,
+                TO_CHAR(a.appointment_date, 'DD-MM-YYYY') AS appointment_date,
                 a.status,
 
+                d.id AS doctor_id,
                 d.fname AS doctor_fname,
                 d.lname AS doctor_lname,
-                d.experience,
+                d.gender AS doctor_gender,                
 
                 dept.name AS department_name,
 
@@ -66,13 +61,14 @@ findAppointmentRoute.get(
           const currentDate = `${yyyy}-${mm}-${dd}`;
           bookings = await db.query(
             `SELECT
-                a.id AS appointment_id,
-                a.appointment_date,
+                a.id AS appointmentid,
+                TO_CHAR(a.appointment_date, 'DD-MM-YYYY') AS appointment_date,
                 a.status,
 
                 p.fname AS patient_fname,
                 p.lname AS patient_lname,
-                p.username AS patient_username,
+                p.age AS patient_age,
+                p.gender AS patient_gender,
 
                 ts.start_time,
                 ts.end_time
@@ -92,7 +88,6 @@ findAppointmentRoute.get(
             ORDER BY ts.start_time;`,
             [req.user.userid, currentDate],
           );
-          console.log(currentDate);
           break;
         }
         case "admin": {
@@ -101,16 +96,11 @@ findAppointmentRoute.get(
             by this admin can see view the details so he can verify at counter 
           */
           const appointmentId = validateID(req.query?.appointmentId); // because appointment id is in int
-          if (appointmentId === null) {
-            return res.status(400).json({
-              success: false,
-              message: "please provide valid appointment id",
-            });
-          }
+          if (appointmentId === null) return res.error("please provide valid appointment id");
           bookings = await db.query(
             `SELECT
                 a.id AS appointment_id,
-                a.appointment_date,
+                TO_CHAR(a.appointment_date, 'DD-MM-YYYY') AS appointment_date,
                 a.status,
                 a.created_at,
 
@@ -153,23 +143,11 @@ findAppointmentRoute.get(
       }
       /*success should be true here because we logically perform the query per usertype but not found anything
       so success if true but did not find anything*/
-      if (bookings.rowCount === 0) {
-        return res.status(404).json({
-          success: true,
-          message: "not found",
-        });
-      }
-      return res.status(200).json({
-        success: true,
-        message: "details found",
-        bookingDetails: bookings.rows,
-      });
+      if (bookings.rowCount === 0) return res.error(404, 'not found');
+      return res.success("details found", bookings.rows);
     } catch (error) {
-      console.log("error comes from findAppointments :", error);
-      return res.status(500).json({
-        success: false,
-        message: "server can't find any appointment",
-      });
+      console.error("error comes from findAppointments :", error);
+      return res.serverError();
     }
   },
 );

@@ -2,45 +2,30 @@ import { Router } from "express";
 import { globalRateLimiter } from "../middleware/rateLimiter.js";
 import auth, { allowRole } from "../middleware/authorised.js";
 import { whiteListCategory } from "../utils/validations.js";
-import db from "../db.js";
+import db from "../config/db.js";
 
 const findDepartmentRoute = Router();
 
 findDepartmentRoute.get(
   "/finddepartment/:category",
-  globalRateLimiter,
+  globalRateLimiter(150),
   auth,
   allowRole("patient", "doctor", "admin"),
   async (req, res) => {
     const category = whiteListCategory(req.params?.category);
-    if (category === null) {
-      return res.status(400).json({
-        success: false,
-        message: "please provide a valid category",
-      });
-    }
+    if (category === null) return res.error();
     try {
       const result = await db.query(
         "SELECT * FROM departments WHERE type =$1",
         [category],
       );
-      if (result.rowCount === 0) {
-        return res.status(404).json({
-          success: false,
-          message: "request is valid but not find any department",
-        });
-      }
-      return res.status(200).json({
-        success: true,
-        message: `here is the list of ${category}`,
-        list: result.rows,
-      });
+      if (result.rowCount === 0) return res.error(404, "request is valid but not find any department");
+      return res
+        .success(`here is the list of ${category}`, result.rows);
     } catch (error) {
-      console.log("eror comes from finddepartment :", error);
-      return res.status(500).json({
-        success: false,
-        message: "there is an error occurs during finding the departments",
-      });
+      console.error("eror comes from finddepartment :", error);
+      return res
+        .serverError("there is an error occurs during finding the departments")
     }
   },
 );
