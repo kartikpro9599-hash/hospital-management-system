@@ -29,7 +29,6 @@ appointmentBookRoute.post(
         ? bookAppointmentForDepartmentValidate.safeParse(req.body)
         : bookAppointmentForServiceValidate.safeParse(req.body);
     if (error) {
-      console.log("values are missing or user done a browser manipulation");
       return res.status(400).json({
         success: false,
         message: error.issues[0].message,
