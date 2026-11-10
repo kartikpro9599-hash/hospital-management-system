@@ -1,11 +1,12 @@
 import { Router } from "express";
-import db from "../db.js";
+import db from "../config/db.js";
 import { globalRateLimiter } from "../middleware/rateLimiter.js";
 import {
   generateAccessToken,
   generateRefreshToken,
 } from "../utils/generateTokenAndVerify.js";
 import auth from "../middleware/authorised.js";
+import { cookieOptions } from "./auth/cookie.js";
 
 const newTokensRoute = Router();
 
@@ -22,42 +23,31 @@ newTokensRoute.get("/newtokens", globalRateLimiter, auth, async (req, res) => {
       await client.query("BEGIN");
       await client.query(
         "INSERT INTO refreshtokens (userid, usertype, token) VALUES ($1, $2, $3) ON CONFLICT (userid, usertype) DO UPDATE SET token = EXCLUDED.token",
-        [result.rows[0].id, data.loginType, newRefreshToken],
+        [req.user.userid, req.user.userType, newRefreshToken],
       );
       await client.query("COMMIT");
 
-      const accessToken = generateAccessToken({ username: data.username });
+      // const accessToken = generateAccessToken({ username: data[0].username });
 
+      let user = {
+        loginType: req.user.userType,
+      };
       return res
-        .cookie("token", refreshToken, {
-          httpOnly: true,
-          sameSite: "lax",
-          maxAge: 60 * 1000 * 60,
-        })
-        .status(200)
-        .json({
-          success: true,
-          message: "login successful",
-          token: accessToken,
-          user: {
-            loginType: decode.userType,
-            fName: result.rows[0].fname,
-            lName: result.rows[0].lname,
-            username: data.username,
-          },
-        });
+        .cookie("token", newRefreshToken, cookieOptions)
+        .success("successfully generate new token", user);
     } catch (error) {
-      await db.query("ROLLBACK");
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Rollback failed:", rollbackError);
+      }
       throw error;
     } finally {
       client.release();
     }
   } catch (error) {
     console.log("error comes from newtoken js : ", error);
-    return res.status(500).json({
-      success: false,
-      message: "internal server error",
-    });
+    return res.serverError();
   }
 });
 
