@@ -1,4 +1,4 @@
-import db from "../db.js";
+import db from "../config/db.js";
 import {
   verifyAccessToken,
   verifyRefreshToken,
@@ -24,12 +24,7 @@ async function auth(req, res, next) {
       }
     }
     const decode = verifyRefreshToken(refreshToken);
-    if (!decode) {
-      return res.status(401).json({
-        success: false,
-        message: "token is invalid",
-      });
-    }
+    if (!decode) return res.error(401, "token is invalid");
 
     const result = await db.query(
       "SELECT * from refreshtokens where userid = $1 AND usertype = $2",
@@ -38,21 +33,19 @@ async function auth(req, res, next) {
     // console.log(result);
     if (result.rowCount === 0 || result.rows[0].token !== refreshToken) {
       return res
-        .clearCookie("token", { httpOnly: true, sameSite: "lax" })
-        .status(401)
-        .json({
-          success: false,
-          message: "you have been logout someone login in other device",
-        });
+        .clearCookie("token", {
+          httpOnly: cookieOptions.httpOnly,
+          secure: cookieOptions.secure,
+          path: cookieOptions.path,
+          sameSite: cookieOptions.sameSite,
+        })
+        .error(401, "you have been logout someone login in other device");
     }
     req.user = decode;
     next();
   } catch (error) {
     console.log("error comes from authorization", error);
-    return res.status(401).json({
-      success: false,
-      message: "invalid token or token is expired",
-    });
+    return res.error(401, "invalid token or token is expired");
   }
 }
 
@@ -61,10 +54,7 @@ export default auth;
 export const allowRole = (...role) => {
   return (req, res, next) => {
     if (!role.includes(req.user.userType)) {
-      return res.status(403).json({
-        success: false,
-        message: "u do not have this permission for this",
-      });
+      return res.error(403, "u do not have this permission for this");
     }
     next();
   };
