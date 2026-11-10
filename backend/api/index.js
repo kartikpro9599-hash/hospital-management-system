@@ -7,7 +7,6 @@ import logoutRoute from "./logout.js";
 import newTokensRoute from "./newTokens.js";
 import appointmentBookRoute from "./appointmentBook.js";
 import findAppointmentRoute from "./findAppointment.js";
-import verifyOtpRoute from "./verifyOtp.js";
 import cancelAppointmentRoute from "./cancelAppointment.js";
 import findMyDoctorRoute from "./findDoctor.js";
 import findDepartmentRoute from "./findDepartment.js";
@@ -15,6 +14,7 @@ import transferAppointmentRoute from "./transferAppointment.js";
 import usernameOrPasswordResetRoute from "./usernameOrPasswordReset.js";
 import createNewPatientByAdminRoute from "./createNewPatient.js";
 import checkUsernameRoute from "./checkUsername.js";
+import completedAppointmentVerificationForDoctor from "./completedAppointmentVerificationForDoctor.js";
 
 const apiRoutes = Router();
 
@@ -25,7 +25,7 @@ apiRoutes.use(logoutRoute);
 apiRoutes.use(newTokensRoute);
 apiRoutes.use(appointmentBookRoute);
 apiRoutes.use(findAppointmentRoute);
-apiRoutes.use(verifyOtpRoute);
+apiRoutes.use(completedAppointmentVerificationForDoctor);
 apiRoutes.use(cancelAppointmentRoute);
 apiRoutes.use(findMyDoctorRoute);
 apiRoutes.use(findDepartmentRoute);
