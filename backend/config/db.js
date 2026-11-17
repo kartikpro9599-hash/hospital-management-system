@@ -1,7 +1,8 @@
-import pg from "pg";
 import dotenv from "dotenv";
+import pg from "pg";
 
 dotenv.config();
+
 /* this code have something weird thing when i send to task simontennously i got one of them a error 
 when seach on google i see there is pool and client are different to fix that i use pool */
 const db = new pg.Pool({
