@@ -28,11 +28,14 @@ const appointmentDate = z.object({
         // Today at midnight
         const today = new Date();
         today.setHours(0, 0, 0, 0);
+        const maxDate = new Date(today);
+        maxDate.setDate(today.getDate() + 60);
 
-        return appointmentDate >= today;
+        // Date must be between today and next 60 days
+        return appointmentDate >= today && appointmentDate <= maxDate;
       },
       {
-        message: "you can book in today or future how can u come in past",
+        message: "you can book in today or future (max 60 days)",
       },
     ),
 });
@@ -74,7 +77,10 @@ export const verifyOtpForDoctorValidate = z.object({
     .number()
     .int()
     .min(1, { message: "invalid appointment id" }),
-  otp: z.string().trim().regex(/^[0-9]{6}$/, { message: "invalid otp" }),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^[0-9]{6}$/, { message: "invalid otp" }),
 });
 
 //.shape method is available in documentation of zode or .pick method to pick or shape existing schema
@@ -145,3 +151,69 @@ export const createAccountByAdminValidate = z.object({
 
   email: z.email({ message: "please enter the correct email" }),
 });
+
+// ask claude for give me a escape html reusable code
+const HTML_ENTITIES = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+const HTML_ESCAPE_REGEX = /[&<>"']/g;
+function escapeHtmlString(value) {
+  return value.replace(HTML_ESCAPE_REGEX, (char) => HTML_ENTITIES[char]);
+}
+export const escapeHtml = (value) => {
+  const ancestors = new WeakSet();
+
+  function escape(current) {
+    if (current == null) return "";
+    if (typeof current === "string") {
+      return escapeHtmlString(current);
+    }
+    if (
+      typeof current === "number" ||
+      typeof current === "boolean" ||
+      typeof current === "bigint"
+    ) {
+      return String(current);
+    }
+    if (current instanceof Date) {
+      return Number.isNaN(current.getTime()) ? "" : current.toISOString();
+    }
+    if (typeof current !== "object") {
+      throw new TypeError("Unsupported value type");
+    }
+    if (ancestors.has(current)) {
+      throw new TypeError("Circular reference detected");
+    }
+    ancestors.add(current);
+    try {
+      const prototype = Object.getPrototypeOf(current);
+      if (prototype !== Object.prototype && prototype !== null) {
+        throw new TypeError("Unsupported object type");
+      }
+      const result = Object.create(null);
+      if (
+        Object.getOwnPropertySymbols(current).some(
+          (symbol) =>
+            Object.getOwnPropertyDescriptor(current, symbol)?.enumerable,
+        )
+      ) {
+        throw new TypeError("Symbol properties are not supported");
+      }
+      for (const key of Object.keys(current)) {
+        const descriptor = Object.getOwnPropertyDescriptor(current, key);
+        if (!descriptor || !("value" in descriptor)) {
+          throw new TypeError("Object accessor properties are not supported");
+        }
+        result[key] = escape(descriptor.value);
+      }
+      return result;
+    } finally {
+      ancestors.delete(current);
+    }
+  }
+  return escape(value);
+};
