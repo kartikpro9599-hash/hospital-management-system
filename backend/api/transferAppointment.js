@@ -22,7 +22,7 @@ transferAppointmentRoute.patch(
 
       const checkingForCorrectOtp = await client.query(
         `
-        UPDATE otps o
+        UPDATE appointment_otps o
           SET attempts = CASE
             WHEN o.otp = $2 THEN o.attempts
             ELSE o.attempts + 1
@@ -104,9 +104,10 @@ transferAppointmentRoute.patch(
         await client.query("ROLLBACK");
         return res.error(404, "invalid otp");
       }
-      await client.query(`DELETE FROM otps WHERE appointment_id = $1`, [
-        data.appointmentId,
-      ]);
+      await client.query(
+        `DELETE FROM appointment_otps WHERE appointment_id = $1`,
+        [data.appointmentId],
+      );
       await client.query("COMMIT");
       let bookingDetails = {
         transferedId: result.rows[0].id,
@@ -146,7 +147,7 @@ transferAppointmentRoute.patch(
       );
       return res.serverError();
     } finally {
-      client.release();
+      client?.release();
     }
   },
 );

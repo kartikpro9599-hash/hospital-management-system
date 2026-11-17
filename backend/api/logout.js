@@ -44,7 +44,7 @@ logoutRoute.get("/logout", auth, async (req, res) => {
       }
       throw error;
     } finally {
-      client.release();
+      client?.release();
     }
   } catch (error) {
     console.error('error comes from logout route',error);

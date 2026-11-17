@@ -53,7 +53,7 @@ cancelAppointmentRoute.patch(
       }
       return res.serverError();
     } finally {
-      client.release();
+      client?.release();
     }
   },
 );

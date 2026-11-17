@@ -8,6 +8,7 @@ import {
   checkPhoneNumber,
   whiteListCategory,
 } from "../utils/validations.js";
+import { appointmentAlertQueue } from "../Queue/queue.js";
 
 const appointmentBookRoute = Router();
 
@@ -39,23 +40,22 @@ appointmentBookRoute.post(
         if (error) return res.error(422, error.issues[0].message);
 
         patientDetails = await db.query(
-          "SELECT id FROM patients WHERE phoneno = $1 LIMIT 1",
+          "SELECT id as userid, username,email as userEmail FROM patients WHERE phoneno = $1 LIMIT 1",
           [data.phoneNo],
         );
+        if (patientDetails.rowCount === 0)
+          return res.error(
+            404,
+            "patient detail not found or patient is not registered",
+          );
       }
-      let patientIdForBooking =
-        req.user.userType === "admin"
-          ? patientDetails.rows[0]?.id
-          : req.user?.userid;
-      if (
-        (req.user.userType === "admin" && patientDetails.rowCount === 0) ||
-        !patientIdForBooking
-      ) {
-        return res.error(
-          404,
-          "patient detail not found or patient is not registered",
-        );
-      }
+      const type =
+        req.user.userType === "patient" ? req.user : patientDetails.rows[0];
+      const patient = {
+        email: type.userEmail,
+        username: type.username,
+        id: type.userid,
+      };
       const alreadyBooked = await db.query(
         `
           SELECT id FROM appointments 
@@ -64,13 +64,10 @@ appointmentBookRoute.post(
            dept_id = $2 AND 
            appointment_date = $3
           `,
-        [
-          patientIdForBooking,
-          result.rows[0].department_id,
-          data?.appointmentDate,
-        ],
+        [patient.id, data.deptId, data?.appointmentDate],
       );
-      if (alreadyBooked.rowCount > 0) return res.error(409, "u have already booked that slot");
+      if (alreadyBooked.rowCount > 0)
+        return res.error(409, "u have already booked that slot");
 
       const result = await db.query(
         `SELECT 
@@ -103,10 +100,7 @@ appointmentBookRoute.post(
       );
 
       if (result.rowCount === 0) {
-        return res.error(
-          404,
-          `requested id with particular ${category} not found`,
-        );
+        return res.error(404, `requested doctor with ${category} not found`);
       }
 
       let doctorIdForBooking = result.rows[0].id;
@@ -117,10 +111,11 @@ appointmentBookRoute.post(
         await client.query("BEGIN");
         const booked = await client.query(
           `INSERT INTO appointments (patient_id, doctor_id, dept_id, slot_id, appointment_date)
-              VALUES ($1,$2,$3,$4,$5) RETURNING *
+          VALUES ($1,$2,$3,$4,$5)
+          RETURNING *
               `,
           [
-            patientIdForBooking,
+            patient.id,
             doctorIdForBooking,
             result.rows[0].department_id,
             result.rows[0].slot_id,
@@ -128,10 +123,15 @@ appointmentBookRoute.post(
           ],
         );
         await client.query("COMMIT");
+
+        const DateInReadable = new Date(
+          booked.rows[0].appointment_date,
+        ).toLocaleDateString("en-GB");
+
         let bookingDetails = {
           bookedId: booked.rows[0].id,
           status: booked.rows[0].status,
-          bookedDate: booked.rows[0].appointment_date,
+          bookedDate: DateInReadable,
           bookedDepartment: {
             deptId: booked.rows[0].department_id,
             deptName: result.rows[0].department_name,
@@ -147,6 +147,13 @@ appointmentBookRoute.post(
             doctorExperience: result.rows[0].experience,
           },
         };
+        if (req.user.userType === "patient") {
+          await appointmentAlertQueue.add("appointment_creation_alert", {
+            userEmail: patient.email,
+            subject: `Appointment Confirmed - ${bookingDetails.bookedId}`,
+            bodyMessage: { ...bookingDetails, username: patient.username },
+          });
+        }
         return res.success(
           201,
           "your appointment created successfully",
@@ -156,7 +163,7 @@ appointmentBookRoute.post(
         await client.query("ROLLBACK");
         throw error;
       } finally {
-        client.release();
+        client?.release();
       }
     } catch (error) {
       console.log(
@@ -164,7 +171,8 @@ appointmentBookRoute.post(
         error,
         error.code,
       );
-      if (error.code == 23505) return res.error(409, "u have already booked that slot");
+      if (error.code == 23505)
+        return res.error(409, "u have already booked that slot");
       return res.serverError();
     }
   },

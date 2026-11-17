@@ -16,6 +16,7 @@ newTokensRoute.get("/newtokens", globalRateLimiter, auth, async (req, res) => {
       userid: req.user.userid,
       userType: req.user.userType,
       username: req.user.username,
+      userEmail: req.user.userEmail,
     });
 
     const client = await db.connect();
@@ -43,7 +44,7 @@ newTokensRoute.get("/newtokens", globalRateLimiter, auth, async (req, res) => {
       }
       throw error;
     } finally {
-      client.release();
+      client?.release();
     }
   } catch (error) {
     console.log("error comes from newtoken js : ", error);

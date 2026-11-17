@@ -28,3 +28,6 @@ CREATE TABLE doctors (
         REFERENCES departments(id)
         ON DELETE RESTRICT
 );
+
+ALTER TABLE doctors
+  ADD COLUMN created_at TIMESTAMPTZ DEFAULT NOW()

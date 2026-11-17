@@ -1,5 +1,5 @@
 
-CREATE TABLE password_resets (
+CREATE TABLE password_reset_otps (
     email_id VARCHAR(60) NOT NULL PRIMARY KEY,
     otp VARCHAR(500) NOT NULL,
     attempt_time TIMESTAMPTZ NOT NULL DEFAULT NOW(),

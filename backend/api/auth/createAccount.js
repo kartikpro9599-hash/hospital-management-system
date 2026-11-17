@@ -67,6 +67,7 @@ createAccountRoute.post(
           userid: patientId.rows[0].id,
           userType: "patient",
           username: data.username,
+          userEmail: data.email,
         });
         await client.query(
           "INSERT INTO refreshtokens(userid, usertype, token) VALUES ($1,'patient',$2)",
@@ -97,7 +98,7 @@ createAccountRoute.post(
         }
         throw error;
       } finally {
-        client.release();
+        client?.release();
       }
     } catch (error) {
       console.log("error comes from createAccount route :", error, error.code);

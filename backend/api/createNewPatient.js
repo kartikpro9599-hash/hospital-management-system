@@ -90,7 +90,7 @@ createNewPatientByAdminRoute.post(
         return res.error(409, "username, email, or phoneNo already exists");
       return res.serverError();
     } finally {
-      client.release();
+      client?.release();
     }
   },
 );

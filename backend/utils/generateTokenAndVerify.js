@@ -41,10 +41,10 @@ const generateOTP = () => {
   return randomInt(0, 1000000).toString().padStart(6, "0");
 };
 
-const hashOTP = (otp, email) => {
+const hashOTP = (otp, otherDetails) => {
   return crypto
     .createHmac("sha256", process.env.OTP_SECRET)
-    .update(`${email}:${otp}`)
+    .update(`${otherDetails}:${otp}`)
     .digest("hex");
 };
 

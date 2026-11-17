@@ -16,3 +16,13 @@ CREATE TABLE patients (
     email VARCHAR(60) UNIQUE NOT NULL,
     password VARCHAR(500) NOT NULL
 );
+ALTER TABLE patients
+  ADD COLUMN created_at TIMESTAMPTZ DEFAULT NOW();
+
+ALTER TABLE patients 
+  ADD COLUMN acc_status VARCHAR(10) NOT NULL DEFAULT 'pending' 
+  CHECK (acc_status IN ('pending', 'verified'));
+
+
+ALTER TABLE patients
+  ADD COLUMN updated_at TIMESTAMPTZ DEFAULT NOW();

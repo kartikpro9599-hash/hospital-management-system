@@ -15,6 +15,7 @@ import usernameOrPasswordResetRoute from "./usernameOrPasswordReset.js";
 import createNewPatientByAdminRoute from "./createNewPatient.js";
 import checkUsernameRoute from "./checkUsername.js";
 import completedAppointmentVerificationForDoctor from "./completedAppointmentVerificationForDoctor.js";
+import generateAppointmentOtpRoute from "./otpGeneration/generateAppointmentOtp.js";
 
 const apiRoutes = Router();
 
@@ -33,6 +34,6 @@ apiRoutes.use(transferAppointmentRoute);
 apiRoutes.use(usernameOrPasswordResetRoute);
 apiRoutes.use(createNewPatientByAdminRoute);
 apiRoutes.use(checkUsernameRoute);
-
+apiRoutes.use(generateAppointmentOtpRoute);
 
 export default apiRoutes;

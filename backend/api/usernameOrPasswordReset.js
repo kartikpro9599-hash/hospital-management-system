@@ -37,7 +37,7 @@ usernameOrPasswordResetRoute.patch(
       const result = await client.query(
         `
         WITH updated_password AS (
-        UPDATE password_resets o
+        UPDATE password_reset_otps o
         SET
         attempts = CASE
         WHEN o.otp = $2
@@ -99,7 +99,7 @@ usernameOrPasswordResetRoute.patch(
 
       if (!result.rows[0]?.is_valid || result.rowCount === 0) {
         await client.query("COMMIT");
-        return res.error('invalid otp');
+        return res.error("invalid otp");
       }
       if (!result.rows[0].username_available) {
         await client.query("COMMIT");
@@ -107,11 +107,12 @@ usernameOrPasswordResetRoute.patch(
       }
       if (!result.rows[0]?.completed_email) {
         await client.query("ROLLBACK");
-        return res.error(409, 'password update failed');
+        return res.error(409, "password update failed");
       }
-      await client.query(`DELETE FROM password_resets WHERE email_id = $1`, [
-        data.email,
-      ]);
+      await client.query(
+        `DELETE FROM password_reset_otps WHERE email_id = $1`,
+        [data.email],
+      );
       await client.query(
         `DELETE FROM refreshtokens WHERE userid =$1 AND usertype='patient'`,
         [result.rows[0]?.patient_id],
@@ -127,10 +128,10 @@ usernameOrPasswordResetRoute.patch(
       }
       console.log("error comes from passwordreset", error);
       if (error.code == 23505) return res.error("username is already existed");
-  
+
       return res.serverError();
     } finally {
-      client.release();
+      client?.release();
     }
   },
 );

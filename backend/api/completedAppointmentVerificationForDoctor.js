@@ -22,47 +22,42 @@ completedAppointmentVerificationForDoctor.patch(
     const { data, error } = verifyOtpForDoctorValidate.safeParse(req.body);
     if (error) return res.error(422, error.issues[0]?.message);
 
-    const client = await db.connect();
+    let client;
     try {
+      client = await db.connect();
       await client.query("BEGIN");
-      const result = await client.query(
-        `WITH updated_otp AS (
-            UPDATE otps o
+      const result = await client.query(`
+        WITH locked_appointment AS MATERIALIZED (
+        SELECT id, doctor_id, status FROM appointments WHERE id = $1 FOR UPDATE
+        ),
+        updated_otp AS (
+            UPDATE appointment_otps o
             SET
                 attempts = CASE
                     WHEN o.otp = $2 THEN o.attempts
                     ELSE o.attempts + 1
                 END,
                 attempt_time = NOW()
-            FROM appointments a
-            WHERE o.appointment_id = $1
-                AND a.id = o.appointment_id
-                AND a.status = 'booked'
-                AND a.doctor_id = $3
+            FROM locked_appointment la
+            WHERE o.appointment_id = la.id
+                AND la.status = 'booked'
+                AND la.doctor_id = $3
                 AND o.expires_at > NOW()
                 AND o.attempts < 5
-            RETURNING
-                o.appointment_id,
-                o.attempts,
-                (o.otp = $2) AS is_valid
-        ),
+        RETURNING o.appointment_id, o.attempts, (o.otp = $2) AS is_valid ),
         completed_appointment AS (
-            UPDATE appointments a
-            SET status = 'completed'
+            UPDATE appointments a SET status = 'completed'
             FROM updated_otp o
             WHERE a.id = o.appointment_id
                 AND a.status = 'booked'
                 AND o.is_valid = TRUE
             RETURNING a.id
         )
-        SELECT
-            o.appointment_id,
-            o.attempts,
-            o.is_valid,
-            a.id AS completed_id
+        SELECT o.appointment_id, o.attempts, o.is_valid, ca.id AS completed_id
         FROM updated_otp o
-        LEFT JOIN completed_appointment a
-            ON a.id = o.appointment_id;`,
+
+        LEFT JOIN completed_appointment ca
+          ON ca.id = o.appointment_id;`,
         [data.appointmentId, data.otp, req.user.userid],
       );
       if (result.rowCount === 0 || !result.rows[0].is_valid) {
@@ -73,9 +68,10 @@ completedAppointmentVerificationForDoctor.patch(
         await client.query("ROLLBACK");
         return res.error(409, "appointment already completed");
       }
-      await client.query(`DELETE FROM otps WHERE appointment_id = $1`, [
-        data.appointmentId,
-      ]);
+      await client.query(
+        `DELETE FROM appointment_otps WHERE appointment_id = $1`,
+        [data.appointmentId],
+      );
       await client.query("COMMIT");
       return res.success(
         200,
@@ -92,7 +88,7 @@ completedAppointmentVerificationForDoctor.patch(
 
       return res.serverError();
     } finally {
-      client.release();
+      client?.release();
     }
   },
 );

@@ -34,7 +34,7 @@ loginRoute.post("/auth/login", loginLimiter, async (req, res) => {
     if (!type) return res.error("Broken link or invalid User Login type");
 
     const result = await client.query(
-      `SELECT id, fName, lName, password FROM ${type} where username = $1`,
+      `SELECT id, fName, lName, email,password FROM ${type} where username = $1`,
       [data.username],
     );
     if (!result.rowCount)
@@ -50,6 +50,7 @@ loginRoute.post("/auth/login", loginLimiter, async (req, res) => {
       userid: result.rows[0].id,
       userType: data.loginType,
       username: data.username,
+      userEmail: result.rows[0].email,
     });
 
     // refresh token store check whether same user is already login or not if yes then remove it and change new token
@@ -87,7 +88,7 @@ loginRoute.post("/auth/login", loginLimiter, async (req, res) => {
     console.log("error from login pipeline : ", error);
     return res.serverError("Login faild due to internal server error");
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
