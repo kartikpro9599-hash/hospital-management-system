@@ -12,7 +12,7 @@ const generateEmailVerificationRoute = Router();
 
 generateEmailVerificationRoute.post(
   "/auth/generate-otp",
-  loginLimiter,
+  loginLimiter(),
   async (req, res) => {
     try {
       const dumpToken = req.cookies.dumpToken;
@@ -22,26 +22,51 @@ generateEmailVerificationRoute.post(
       const otp = generateOTP();
       const otp_hash = hashOTP(otp, decode.userEmail);
       const client = await db.connect();
+      let isCommited = false;
+
       try {
         await client.query("BEGIN");
-        await client.query(
+        const result = await client.query(
           `
-          INSERT INTO email_verification_tokens (email, otp_hash) VALUES ($1, $2) ON CONFLICT (email) DO UPDATE SET otp_hash = EXCLUDED.otp_hash
+          INSERT INTO email_verification_tokens (email, otp_hash)
+          VALUES ($1, $2)
+          ON CONFLICT (email) DO UPDATE SET
+          otp_hash = EXCLUDED.otp_hash,
+          regenerate_count = CASE
+          WHEN email_verification_tokens.attempt_time::date < CURRENT_DATE
+            THEN 0     
+          ELSE email_verification_tokens.regenerate_count + 1
+          END,
+          attempt_time = NOW(),
+          expires_at   = NOW() + INTERVAL '10 minutes',
+          attempts = 0
+          WHERE email_verification_tokens.attempt_time::date < CURRENT_DATE
+          OR email_verification_tokens.regenerate_count < 5
+          RETURNING regenerate_count;
           `,
           [decode.userEmail, otp_hash],
         );
+        if (result.rowCount === 0) {
+          await client.query("COMMIT");
+          isCommited = true;
+          return res.error(
+            429,
+            "Otp regenration limit reached, please try again tommorow",
+          );
+        }
         await emailVerificationAlertQueue.add("email_verification_otp", {
           userEmail: decode.userEmail,
           bodyMessage: { otp, userFullName: decode.userFullName },
         });
         await client.query("COMMIT");
+        isCommited = true;
         return res.success(
           201,
           `if email is existed and not varified otp sent to the email `,
         );
-      } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
+      } catch (dberror) {
+        if (!isCommited) await client.query("ROLLBACK");
+        throw dberror;
       } finally {
         client?.release();
       }

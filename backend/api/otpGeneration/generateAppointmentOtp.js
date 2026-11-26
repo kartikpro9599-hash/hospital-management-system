@@ -10,7 +10,7 @@ const generateAppointmentOtpRoute = Router();
 
 generateAppointmentOtpRoute.post(
   "/appointment-otp",
-  loginLimiter,
+  loginLimiter(),
   auth,
   allowRole("patient", "admin"),
   async (req, res) => {
@@ -18,6 +18,8 @@ generateAppointmentOtpRoute.post(
       const appointmentId = validateID(req.body?.appointmentId);
       if (appointmentId === null) return res.error();
       const client = await db.connect();
+      let isCommited = false;
+
       try {
         const otp = generateOTP();
         await client.query("BEGIN");
@@ -91,6 +93,7 @@ generateAppointmentOtpRoute.post(
         );
         //result,appointment_id,otp,expires_at
         await client.query("COMMIT");
+        isCommited = true;
         const rows = result.rows[0];
 
         if (rows.result !== "OK") {
@@ -117,8 +120,11 @@ generateAppointmentOtpRoute.post(
         if (req.user.userType === "patient") {
           await appointmentOtpQueue.add("appointment_otp", {
             userEmail: req.user.userEmail,
-            subject: `Appointment OTP for - ${rows.appointment_id}`,
-            bodyMessage: { otp: rows.otp, appointment_id: rows.appointment_id },
+            bodyMessage: {
+              otp: rows.otp,
+              userFullName: req.user.userFullName,
+              appointment_id: rows.appointment_id,
+            },
           });
           return res.success(201, "otp generated successfully", {
             appointmentId: rows.appointment_id,
@@ -131,7 +137,7 @@ generateAppointmentOtpRoute.post(
         });
       } catch (error) {
         try {
-          await client.query("ROLLBACK");
+          if (!isCommited) await client.query("ROLLBACK");
         } catch (rollbackError) {
           console.error("there is an errror during rollback : ", rollbackError);
         }
