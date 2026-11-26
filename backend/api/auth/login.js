@@ -1,7 +1,6 @@
 import { Router } from "express";
 import bcrypt from "bcrypt";
 import db from "../../config/db.js";
-
 import { loginAccountValidator } from "../../../shared/validator.js";
 import { loginLimiter } from "../../middleware/rateLimiter.js";
 import {
@@ -13,16 +12,12 @@ import { cookieOptions } from "./cookie.js";
 const loginRoute = Router();
 const pepper = process.env.PEPPER;
 
-loginRoute.post("/auth/login", loginLimiter, async (req, res) => {
-  // i see that when i testing the api when i send blank body its gives zod error message like object is undefined
-
+loginRoute.post("/auth/login", loginLimiter(), async (req, res) => {
   if (!req.body) return res.error();
-
   const { data, error } = loginAccountValidator.safeParse(req.body);
-
   if (error) return res.error(422, error.issues[0]?.message);
-
   const client = await db.connect();
+  let isCommited = false;
   try {
     const whiteListUserType = {
       patient: "patients",
@@ -34,32 +29,51 @@ loginRoute.post("/auth/login", loginLimiter, async (req, res) => {
     if (!type) return res.error("Broken link or invalid User Login type");
 
     const result = await client.query(
-      `SELECT id, fName, lName, email,password FROM ${type} where username = $1`,
+      `SELECT id, fName, lName, email,password,acc_status FROM ${type} where username = $1`,
       [data.username],
     );
-    if (!result.rowCount)
-      return res.error(401, "Username or Password is incorrect");
-
-    const hashPassword = result.rows[0].password;
+    //seen on yt short about timing protection
+    const dummyhashhh =
+      "ee088ccd26003d8ad17e3f875ce925d329427b54d6571c47be3d23e4f4a751f2";
+    const hashPassword = result.rows[0]?.password ?? dummyhashhh;
     const isMatch = await bcrypt.compare(data.password + pepper, hashPassword);
 
-    if (!isMatch) return res.error(401, "Username or Password is incorrect");
+    if (result.rowCount === 0 || !isMatch)
+      return res.error(401, "Username or Password is incorrect");
 
-    // refresh token making
+    if (result.rows[0].acc_status === "pending") {
+      const dumpToken = generateAccessToken(
+        {
+          userType: "patient",
+          userEmail: result.rows[0].email,
+          userFullName: `${result.rows[0].fname} ${result.rows[0].lname}`,
+          tokenType: "dump",
+        },
+        "10m",
+      );
+      const details = {
+        loginType: type,
+        isVerified: false,
+      };
+      return res
+        .cookie("dumpToken", dumpToken, cookieOptions)
+        .success(200, "account not verified", details);
+    }
+
     const refreshToken = generateRefreshToken({
       userid: result.rows[0].id,
       userType: data.loginType,
-      username: data.username,
+      userFullName: `${result.rows[0].fname} ${result.rows[0].lname}`,
       userEmail: result.rows[0].email,
     });
 
-    // refresh token store check whether same user is already login or not if yes then remove it and change new token
     await client.query("BEGIN");
     await client.query(
       "INSERT INTO refreshtokens (userid, usertype, token) VALUES ($1, $2, $3) ON CONFLICT (userid, usertype) DO UPDATE SET token = EXCLUDED.token",
       [result.rows[0].id, data.loginType, refreshToken],
     );
     await client.query("COMMIT");
+    isCommited = true;
 
     // access token making
     // const accessToken = generateAccessToken(
@@ -81,7 +95,7 @@ loginRoute.post("/auth/login", loginLimiter, async (req, res) => {
       .success(200, "login successful", user);
   } catch (error) {
     try {
-      await client.query("ROLLBACK");
+      if (!isCommited) await client.query("ROLLBACK");
     } catch (rollbackError) {
       console.error("Rollback failed:", rollbackError);
     }

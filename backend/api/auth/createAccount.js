@@ -1,34 +1,27 @@
 import { Router } from "express";
-
 import bcrypt from "bcrypt";
 import db from "../../config/db.js";
-
 import { createAccountValidator } from "../../../shared/validator.js";
 import { loginLimiter } from "../../middleware/rateLimiter.js";
-import {
-  generateRefreshToken,
-  generateAccessToken,
-} from "../../utils/generateTokenAndVerify.js";
-
+import { generateAccessToken } from "../../utils/generateTokenAndVerify.js";
 import isWhitelisted from "../../../shared/whitelisting_email.domain.js";
 import { cookieOptions } from "./cookie.js";
 
 const createAccountRoute = Router();
-const pepper = process.env.PEPPER;
 
 createAccountRoute.post(
   "/auth/create-account",
-  loginLimiter,
+  loginLimiter(),
   async (req, res) => {
     if (!req.body) return res.error();
     const { data, error } = createAccountValidator.safeParse(req.body);
-  if (error || !isWhitelisted(data?.email)) {
-    return res.error(
-      422,
-      error?.issues[0]?.message ??
-        "email is invalid please use personal email providers like google, live, yahoo, etc",
-    );
-  }
+    if (error || !isWhitelisted(data?.email)) {
+      return res.error(
+        422,
+        error?.issues[0]?.message ??
+          "email is invalid please use personal email providers like google, live, yahoo, etc",
+      );
+    }
 
     try {
       const result = await db.query(
@@ -43,12 +36,14 @@ createAccountRoute.post(
         return res.error(409, "email or phoneNo is already exist");
       }
 
-      const hash = await bcrypt.hash(data.password + pepper, 10);
+      const hash = await bcrypt.hash(data.password + process.env.PEPPER, 10);
       const client = await db.connect();
+      let isCommited = false;
+
       try {
         await client.query("BEGIN");
-        const patientId = await client.query(
-          "INSERT INTO patients(fName,lName,username,age,gender,phoneNo,email,password) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
+        const patientEmail = await client.query(
+          "INSERT INTO patients(fname,lname,username,age,gender,phoneNo,email,password) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING email",
           [
             data.fName,
             data.lName,
@@ -60,39 +55,28 @@ createAccountRoute.post(
             hash,
           ],
         );
-        console.log("account created");
-        console.log(patientId.rows[0].id);
-
-        const refreshToken = generateRefreshToken({
-          userid: patientId.rows[0].id,
-          userType: "patient",
-          username: data.username,
-          userEmail: data.email,
-        });
-        await client.query(
-          "INSERT INTO refreshtokens(userid, usertype, token) VALUES ($1,'patient',$2)",
-          [patientId.rows[0].id, refreshToken],
+        await client.query("COMMIT");
+        isCommited = true;
+        const dumpToken = generateAccessToken(
+          {
+            userType: "patient",
+            userEmail: patientEmail.rows[0].email,
+            userFullName: `${data.fName} ${data.lName}`,
+            tokenType: "dump",
+          },
+          "10m",
         );
 
-        await client.query("COMMIT");
-
-        // const accessToken = generateAccessToken(
-        //   { username: data.username }
-        // );
-
         let user = {
-          // token: accessToken,
           loginType: "patient",
-          fName: data.fName,
-          lName: data.lName,
-          username: data.username,
+          isVerified: false,
         };
         return res
-          .cookie("token", refreshToken, cookieOptions)
-          .success(201, "Account Created Succesfully", user);
+          .cookie("dumpToken", dumpToken, cookieOptions)
+          .success(201, "Account Created Succesfully and not verified", user);
       } catch (error) {
         try {
-          await client.query("ROLLBACK");
+          if (!isCommited) await client.query("ROLLBACK");
         } catch (rollbackError) {
           console.error("Rollback failed:", rollbackError);
         }
