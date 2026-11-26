@@ -30,4 +30,11 @@ CREATE TABLE doctors (
 );
 
 ALTER TABLE doctors
-  ADD COLUMN created_at TIMESTAMPTZ DEFAULT NOW()
+  ADD COLUMN created_at TIMESTAMPTZ DEFAULT NOW();
+
+ALTER TABLE doctors 
+  ADD COLUMN acc_status VARCHAR(10) NOT NULL DEFAULT 'verified' 
+  CHECK (acc_status IN ('pending', 'verified'));
+
+ALTER TABLE doctors
+  ADD COLUMN updated_at TIMESTAMPTZ DEFAULT NOW();

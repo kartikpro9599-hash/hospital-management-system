@@ -1,6 +1,5 @@
 /* create table name 'patient' and their schema*/
 
-
 CREATE TABLE patients (
     id SERIAL PRIMARY KEY,
     fName VARCHAR(20) NOT NULL,
@@ -22,7 +21,6 @@ ALTER TABLE patients
 ALTER TABLE patients 
   ADD COLUMN acc_status VARCHAR(10) NOT NULL DEFAULT 'pending' 
   CHECK (acc_status IN ('pending', 'verified'));
-
 
 ALTER TABLE patients
   ADD COLUMN updated_at TIMESTAMPTZ DEFAULT NOW();
