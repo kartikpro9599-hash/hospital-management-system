@@ -6,12 +6,8 @@ import {
 
 async function auth(req, res, next) {
   const refreshToken = req.cookies.token;
-  if (!refreshToken) {
-    return res.status(401).json({
-      success: false,
-      message: "token not found",
-    });
-  }
+  if (!refreshToken) return res.success(401, "token not found");
+
   try {
     if (req.body?.token) {
       const accessTokenValidation = req.body.token;
