@@ -8,6 +8,7 @@ const logoutRoute = Router();
 logoutRoute.get("/logout", auth, async (req, res) => {
   try {
     const client = await db.connect();
+    let isCommited = false;
     try {
       await client.query("BEGIN");
       const data = await client.query(
@@ -28,6 +29,7 @@ logoutRoute.get("/logout", auth, async (req, res) => {
           .success("user logout successfully");
       }
       await client.query("COMMIT");
+      isCommited = true;
       return res
         .clearCookie("token", {
           httpOnly: cookieOptions.httpOnly,
@@ -38,7 +40,7 @@ logoutRoute.get("/logout", auth, async (req, res) => {
         .success("user logout successfully");
     } catch (error) {
       try {
-        await client.query("ROLLBACK");
+        if (!isCommited) await client.query("ROLLBACK");
       } catch (rollbackError) {
         console.error("Rollback failed:", rollbackError);
       }

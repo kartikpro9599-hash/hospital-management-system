@@ -23,6 +23,7 @@ cancelAppointmentRoute.patch(
     if (patientId === null) return res.error("please provide valid patient id");
 
     const client = await db.connect();
+    let isCommited = false;
     try {
       await client.query("BEGIN");
 
@@ -39,15 +40,16 @@ cancelAppointmentRoute.patch(
         [data.appointmentId, patientId, data.doctorId],
       );
       await client.query("COMMIT");
+      isCommited = true;
       if (result.rowCount === 0) return res.error(404, "details not found");
-       return res.success(
-         "appointment successfully cancelled",
-         result.rows[0].id,
-       );
+      return res.success(
+        "appointment successfully cancelled",
+        result.rows[0].id,
+      );
     } catch (error) {
       console.log("error comes from cancelappointment route :", error);
       try {
-        await client.query("ROLLBACK");
+        if (!isCommited) await client.query("ROLLBACK");
       } catch (error) {
         console.error("Rollback failed:", rollbackError);
       }

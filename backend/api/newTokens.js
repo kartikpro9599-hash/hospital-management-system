@@ -15,11 +15,12 @@ newTokensRoute.get("/newtokens", globalRateLimiter, auth, async (req, res) => {
     const newRefreshToken = generateRefreshToken({
       userid: req.user.userid,
       userType: req.user.userType,
-      username: req.user.username,
+      userFullName: req.user.userFullName,
       userEmail: req.user.userEmail,
     });
 
     const client = await db.connect();
+    let isCommited = false;
     try {
       await client.query("BEGIN");
       await client.query(
@@ -27,7 +28,7 @@ newTokensRoute.get("/newtokens", globalRateLimiter, auth, async (req, res) => {
         [req.user.userid, req.user.userType, newRefreshToken],
       );
       await client.query("COMMIT");
-
+      isCommited = true;
       // const accessToken = generateAccessToken({ username: data[0].username });
 
       let user = {
@@ -38,7 +39,7 @@ newTokensRoute.get("/newtokens", globalRateLimiter, auth, async (req, res) => {
         .success("successfully generate new token", user);
     } catch (error) {
       try {
-        await client.query("ROLLBACK");
+        if (!isCommited) await client.query("ROLLBACK");
       } catch (rollbackError) {
         console.error("Rollback failed:", rollbackError);
       }

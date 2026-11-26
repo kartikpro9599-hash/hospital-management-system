@@ -16,16 +16,11 @@ findMe.get("/me", globalRateLimiter(60), auth, async (req, res) => {
     const type = whiteListUserType[req.user?.userType]; //lookup by key name in whiteListUser object
     if (!type) return res.error();
 
-    const data = await db.query(`SELECT * from ${type} where username = $1`, [
-      req.user.username,
+    const data = await db.query(`SELECT * from ${type} where id = $1`, [
+      req.user.userid,
     ]);
     if (data.rowCount === 0) return res.error(404, "user not found");
-
-    // const accessToken = generateAccessToken({
-    //   username: data.rows[0].username,
-    // });
     let user = {
-      // token: accessToken,
       userid: data.rows[0].id,
       loginType: req.user.userType,
       fName: data.rows[0].fname,

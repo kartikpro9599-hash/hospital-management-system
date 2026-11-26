@@ -14,8 +14,10 @@ import transferAppointmentRoute from "./transferAppointment.js";
 import usernameOrPasswordResetRoute from "./usernameOrPasswordReset.js";
 import createNewPatientByAdminRoute from "./createNewPatient.js";
 import checkUsernameRoute from "./checkUsername.js";
-import completedAppointmentVerificationForDoctor from "./completedAppointmentVerificationForDoctor.js";
+import completedAppointmentVerificationForDoctor from "./otpVerification/completedAppointmentVerificationForDoctor.js";
 import generateAppointmentOtpRoute from "./otpGeneration/generateAppointmentOtp.js";
+import generateEmailVerificationRoute from "./otpGeneration/generateEmailVerificationOtp.js";
+import completedVerificationForEmail from "./otpVerification/completedVerificationForEmail.js";
 
 const apiRoutes = Router();
 
@@ -35,5 +37,8 @@ apiRoutes.use(usernameOrPasswordResetRoute);
 apiRoutes.use(createNewPatientByAdminRoute);
 apiRoutes.use(checkUsernameRoute);
 apiRoutes.use(generateAppointmentOtpRoute);
+apiRoutes.use(generateEmailVerificationRoute);
+apiRoutes.use(completedVerificationForEmail);
+
 
 export default apiRoutes;

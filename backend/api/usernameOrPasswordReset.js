@@ -11,19 +11,16 @@ const usernameOrPasswordResetRoute = Router();
 
 usernameOrPasswordResetRoute.patch(
   "/username-or-password/reset",
-  loginLimiter,
+  loginLimiter(),
   async (req, res) => {
     const { data, error } = usernameOrPasswordResetValidator.safeParse(
       req.body,
     );
-   if (error || !isWhitelisted(data?.email)) {
-     return res.error(
-       422,
-       error?.issues[0]?.message ??
-         "invalid email",
-     );
-   }
+    if (error || !isWhitelisted(data?.email)) {
+      return res.error(422, error?.issues[0]?.message ?? "invalid email");
+    }
     const client = await db.connect();
+    let isCommited = false;
 
     try {
       const pepper = process.env.PEPPER;
@@ -99,10 +96,13 @@ usernameOrPasswordResetRoute.patch(
 
       if (!result.rows[0]?.is_valid || result.rowCount === 0) {
         await client.query("COMMIT");
+        isCommited = true;
         return res.error("invalid otp");
       }
       if (!result.rows[0].username_available) {
         await client.query("COMMIT");
+        isCommited = true;
+
         return res.error("username is already existed");
       }
       if (!result.rows[0]?.completed_email) {
@@ -118,11 +118,12 @@ usernameOrPasswordResetRoute.patch(
         [result.rows[0]?.patient_id],
       );
       await client.query("COMMIT");
+      isCommited = true;
 
       return res.success("password changed successfully");
     } catch (error) {
       try {
-        await client.query("ROLLBACK");
+        if (!isCommited) await client.query("ROLLBACK");
       } catch (rollbackError) {
         console.error("Rollback failed:", rollbackError);
       }

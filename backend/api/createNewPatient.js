@@ -26,6 +26,7 @@ createNewPatientByAdminRoute.post(
       );
     }
     const client = await db.connect();
+    let isCommited = false;
     try {
       const existedPatient = await db.query(
         "SELECT 1 FROM patients where email = $1 OR phoneNo= $2 LIMIT 1 ",
@@ -68,6 +69,7 @@ createNewPatientByAdminRoute.post(
         return res.serverError("something went wrong cant create a patient");
       }
       await client.query("COMMIT");
+      isCommited = true;
       return res.success(
         201,
         "successfully created a patient",
@@ -79,7 +81,7 @@ createNewPatientByAdminRoute.post(
         error,
       );
       try {
-        await client.query("ROLLBACK");
+        if (!isCommited) await client.query("ROLLBACK");
       } catch (rollbackError) {
         console.error(
           "there is an error during rollback route name is createNewPatientByAdminRoute ",

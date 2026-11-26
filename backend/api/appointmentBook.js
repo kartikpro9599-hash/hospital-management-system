@@ -107,6 +107,7 @@ appointmentBookRoute.post(
       if (!doctorIdForBooking) return res.error("doctor id  is required");
 
       const client = await db.connect();
+      let isCommited = false;
       try {
         await client.query("BEGIN");
         const booked = await client.query(
@@ -123,7 +124,7 @@ appointmentBookRoute.post(
           ],
         );
         await client.query("COMMIT");
-
+        isCommited = true;
         const DateInReadable = new Date(
           booked.rows[0].appointment_date,
         ).toLocaleDateString("en-GB");
@@ -150,8 +151,10 @@ appointmentBookRoute.post(
         if (req.user.userType === "patient") {
           await appointmentAlertQueue.add("appointment_creation_alert", {
             userEmail: patient.email,
-            subject: `Appointment Confirmed - ${bookingDetails.bookedId}`,
-            bodyMessage: { ...bookingDetails, username: patient.username },
+            bodyMessage: {
+              ...bookingDetails,
+              userFullName: req.user.userFullName,
+            },
           });
         }
         return res.success(
@@ -160,7 +163,7 @@ appointmentBookRoute.post(
           bookingDetails,
         );
       } catch (error) {
-        await client.query("ROLLBACK");
+        if (!isCommited) await client.query("ROLLBACK");
         throw error;
       } finally {
         client?.release();
