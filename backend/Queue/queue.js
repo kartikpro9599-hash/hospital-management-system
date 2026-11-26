@@ -1,6 +1,19 @@
 import { Queue } from "bullmq";
 import redis from "../config/db.redis.js";
 
+export const emailVerificationAlertQueue = new Queue("email_verification_otp", {
+  connection: redis,
+  defaultJobOptions: {
+    attempts: 2,
+    backoff: {
+      type: "exponential",
+      delay: 2000,
+    },
+    removeOnComplete: true,
+    removeOnFail: true,
+  },
+});
+
 export const appointmentAlertQueue = new Queue("appointment_creation_alert", {
   connection: redis,
   defaultJobOptions: {
