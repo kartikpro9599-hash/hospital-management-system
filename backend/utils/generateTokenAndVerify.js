@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import crypto, { randomInt } from "node:crypto";
+import crypto, { randomBytes, randomInt } from "node:crypto";
 
 const JWT_SIGN_ACCESS = process.env.JWTSIGN_ACCESS;
 const JWT_SIGN_REFRESH = process.env.JWTSIGN_REFRESH;
@@ -14,9 +14,11 @@ const generateRefreshToken = (data) => {
   }
 };
 
-const generateAccessToken = (data) => {
+const generateAccessToken = (data, expiry = "15m") => {
   try {
-    return jwt.sign(data, JWT_SIGN_ACCESS, { expiresIn: "15m" });
+    return jwt.sign(data, JWT_SIGN_ACCESS, {
+      expiresIn: expiry,
+    });
   } catch (error) {
     throw new Error(`access token generation failed : ${error}`);
   }
@@ -24,17 +26,19 @@ const generateAccessToken = (data) => {
 
 const verifyRefreshToken = (token) => {
   try {
-    return jwt.verify(token, JWT_SIGN_REFRESH);
+    const decode = jwt.verify(token, JWT_SIGN_REFRESH);
+    return decode;
   } catch (error) {
-    throw new Error(`refresh token verification failed : ${error}`);
+    throw error;
   }
 };
 
 const verifyAccessToken = (token) => {
   try {
-    return jwt.verify(token, JWT_SIGN_ACCESS);
+    const decode = jwt.verify(token, JWT_SIGN_ACCESS);
+    return decode;
   } catch (error) {
-    throw new Error(`accesss token verification failed : ${error}`);
+    throw error;
   }
 };
 const generateOTP = () => {
@@ -49,11 +53,11 @@ const hashOTP = (otp, otherDetails) => {
 };
 
 const generatePassword = () => {
-  return crypto.randomBytes(32).toString("hex");
+  return randomBytes(32).toString("hex");
 };
 
 const generateUserName = () => {
-  return crypto.randomBytes(30).toString("hex").slice(0, 59);
+  return randomBytes(30).toString("hex").slice(0, 59);
 };
 
 export {

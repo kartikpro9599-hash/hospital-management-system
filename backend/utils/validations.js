@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+export const checkOtp = z.object({
+  otp: z
+    .string()
+    .trim()
+    .regex(/^[0-9]{6}$/, { message: "invalid otp" }),
+});
+
 const appointmentDate = z.object({
   //ask gpt to make regex for date dd-mm-yyyy
   appointmentDate: z
@@ -59,8 +66,8 @@ export const bookAppointmentForServiceValidate = z.object({
   appointmentDate: appointmentDate.shape.appointmentDate,
   appointmentTime: z.coerce
     .number()
-    .int({ message: "Appointment ID must be an integer" })
-    .min(1, { message: "Invalid appointment ID" }),
+    .int({ message: "Appointment time must be an integer" })
+    .min(1, { message: "Invalid time ID" }),
 });
 
 // .extend method seen on yt on thapa yt
@@ -72,15 +79,11 @@ export const bookAppointmentForDepartmentValidate =
       .min(1, { message: "Invalid doctor ID" }),
   });
 
-export const verifyOtpForDoctorValidate = z.object({
+export const verifyOtpForDoctorValidate = checkOtp.extend({
   appointmentId: z.coerce
     .number()
     .int()
     .min(1, { message: "invalid appointment id" }),
-  otp: z
-    .string()
-    .trim()
-    .regex(/^[0-9]{6}$/, { message: "invalid otp" }),
 });
 
 //.shape method is available in documentation of zode or .pick method to pick or shape existing schema
@@ -148,7 +151,6 @@ export const createAccountByAdminValidate = z.object({
   }),
 
   phoneNo: checkPhoneNumber.shape.phoneNo,
-
   email: z.email({ message: "please enter the correct email" }),
 });
 
