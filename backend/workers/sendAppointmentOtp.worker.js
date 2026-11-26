@@ -17,13 +17,12 @@ const sendAppointmentOtpWorker = new Worker(
   "appointment_otp",
   async (jobDetails) => {
     try {
-      const { userEmail, subject, bodyMessage } = jobDetails.data;
+      const { userEmail, bodyMessage } = jobDetails.data;
       const getHtmlset = appointmentOtpAlert(bodyMessage);
-      await transporter.verify();
       const message = {
         from: `Hospital ${process.env.GOOGLE_EMAIL}`,
         to: userEmail,
-        subject: subject,
+        subject: `Appointment OTP for - ${bodyMessage.appointment_id}`,
         text: `APPOINTMENT OTP`,
         html: getHtmlset,
       };
@@ -49,9 +48,11 @@ sendAppointmentOtpWorker.on("failed", (job, err) => {
   );
 });
 
-sendAppointmentOtpWorker.on("error", (job, err) => {
+sendAppointmentOtpWorker.on("error", (err) => {
   console.error(
     "error comes from worker sendAppointmentOtp unexpected error : ",
     err,
   );
 });
+
+export default sendAppointmentOtpWorker;

@@ -18,13 +18,12 @@ const sendAppointmentCreationAlertWorker = new Worker(
   async (jobDetails) => {
     try {
       //console.log(jobDetails);
-      const { userEmail, subject, bodyMessage } = jobDetails.data;
+      const { userEmail, bodyMessage } = jobDetails.data;
       const getHtmlset = appointmentAlert(bodyMessage);
-      await transporter.verify();
       const message = {
         from: `Hospital ${process.env.GOOGLE_EMAIL}`,
         to: userEmail,
-        subject: subject,
+        subject: `Appointment Confirmed - ${bodyMessage.bookedId}`,
         text: `APPOINTMENT CREATIONS`,
         html: getHtmlset,
       };
@@ -56,3 +55,5 @@ sendAppointmentCreationAlertWorker.on("error", (err) => {
     err,
   );
 });
+
+export default sendAppointmentCreationAlertWorker;
